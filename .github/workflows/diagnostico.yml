@@ -13,6 +13,4 @@ jobs:
       - name: Ler regra de salvamento
         run: |
           q() { jq -n --arg q "$1" '{query:$q}' | curl -s -X POST -H "Authorization: Bearer $T" -H "Content-Type: application/json" "https://api.supabase.com/v1/projects/$REF/database/query" -d @- ; echo; }
-          for f in fox_save_state; do echo "=== $f"; q "select pg_get_functiondef(p.oid) d from pg_proc p where proname='$f'" | jq -r '.[0].d' | head -70; done
-          echo "== TRIGGERS"; q "select tgname from pg_trigger where tgrelid='public.fox_state'::regclass and not tgisinternal"
-          echo "== CHAVES"; q "select user_id::text, jsonb_object_keys(payload) k from public.fox_state"
+          q "select pg_get_functiondef(t.tgfoid) d from pg_trigger t where t.tgname='fox_guard_state'" | jq -r '.[0].d' | head -80
