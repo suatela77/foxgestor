@@ -10,7 +10,8 @@ jobs:
       T: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       REF: frwzzselizszeuvqldrs
     steps:
-      - name: Consultas (somente leitura)
+      - name: Recolocar na fila os 2 agradecimentos
         run: |
           q() { jq -n --arg q "$1" '{query:$q}' | curl -s -X POST -H "Authorization: Bearer $T" -H "Content-Type: application/json" "https://api.supabase.com/v1/projects/$REF/database/query" -d @- ; echo; }
-          for f in fox_claim_reminder fox_claim_renewal; do echo "=== $f"; q "select pg_get_functiondef(p.oid) d from pg_proc p where proname='$f'" | jq -r '.[0].d' | head -70; done
+          echo "== FILA"; q "update public.fox_renewal_jobs set state='queued', claim_token=null, finished_at=null, http_status=null where id in ('560892df-58cc-4041-b727-a8bd7d68eaed','408f86e3-011d-4acc-90fb-061a794eb9f4') and state='failed' returning id,state"
+          echo "== CLIENTE DO AVISO"; q "select x->>'nome' nome, x->>'fim' vence, x->>'plano' plano from public.fox_state st cross join lateral jsonb_array_elements(st.payload->'clientes') x where st.user_id='84560942-007c-4291-8f8a-a64466adb345' and x->>'id'='1791744552715_163_xg9'"
