@@ -1,0 +1,19 @@
+name: Diagnóstico WhatsApp
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  d:
+    runs-on: ubuntu-latest
+    env:
+      T: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      REF: frwzzselizszeuvqldrs
+    steps:
+      - name: Consultas (somente leitura)
+        run: |
+          q() { jq -n --arg q "$1" '{query:$q}' | curl -s -X POST -H "Authorization: Bearer $T" -H "Content-Type: application/json" "https://api.supabase.com/v1/projects/$REF/database/query" -d @- | cut -c1-2500; echo; }
+          echo "== NOMES DOS SEGREDOS"; curl -s -H "Authorization: Bearer $T" "https://api.supabase.com/v1/projects/$REF/secrets" | jq -r '.[].name' | tr '\n' ' '; echo
+          echo "== CRON"; q "select jobid,schedule,jobname,active,left(command,200) c from cron.job"
+          echo "== ULTIMAS EXECUCOES"; q "select jobid,status,left(return_message,200) m,start_time from cron.job_run_details order by start_time desc limit 6"
+          echo "== RESPOSTAS HTTP"; q "select id,status_code,left(content,300) c,error_msg,created from net._http_response order by created desc limit 8"
