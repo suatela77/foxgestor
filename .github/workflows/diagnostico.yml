@@ -7,34 +7,12 @@ jobs:
   d:
     runs-on: ubuntu-latest
     env:
-      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       T: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       REF: frwzzselizszeuvqldrs
     steps:
-      - uses: actions/checkout@v4
-      - uses: supabase/setup-cli@v1
-        with:
-          version: 2.54.11
-      - name: Janela de envio até 18h
+      - name: Conferir
         run: |
-          set -e
-          q() { jq -n --arg q "$1" '{query:$q}' | curl -s -X POST -H "Authorization: Bearer $T" -H "Content-Type: application/json" "https://api.supabase.com/v1/projects/$REF/database/query" -d @- ; echo; }
-          curl -s -H "Authorization: Bearer $T" "https://api.supabase.com/v1/projects/$REF/functions/fox-avisos/body" -o b.bin
-          mkdir -p x && cd x && (unzip -qo ../b.bin 2>/dev/null || cp ../b.bin index.ts); cd ..
-          mkdir -p supabase/functions/fox-avisos
-          { echo "import { createClient } from 'npm:@supabase/supabase-js@2';"; sed -n '22,173p' x/index.ts; } > orig.ts
-          cp orig.ts supabase/functions/fox-avisos/index.ts.orig
-          sed 's/hour >= 12/hour >= 18/' orig.ts > supabase/functions/fox-avisos/index.ts
-          echo "linhas alteradas: $(diff orig.ts supabase/functions/fox-avisos/index.ts | grep -c '^>')"
-          head -3 supabase/functions/fox-avisos/index.ts; tail -2 supabase/functions/fox-avisos/index.ts
-          rm supabase/functions/fox-avisos/index.ts.orig
-          echo "== DEPLOY"; supabase functions deploy fox-avisos --project-ref "$REF" --no-verify-jwt --use-api 2>&1 | tail -3
-          echo "== SQL"
-          def=$(q "select pg_get_functiondef(p.oid) d from pg_proc p where proname='fox_claim_reminder'" | jq -r '.[0].d')
-          new=$(printf '%s' "$def" | sed 's/h>=12/h>=18/')
-          echo "claim alterado: $(printf '%s' "$new" | grep -c 'h>=18')"
-          q "$new"
-          q "$(cat .github/servidor/reenvio.sql | sed '/^alter table/d;/cron\./d')"
-          q "select cron.alter_job(1, schedule := '* 12-20 * * *')"
-          q "update public.fox_reminder_jobs set state='cancelled', finished_at=now() where id='858281cd-0ffc-4e4b-88fc-7a1f35bb8298' and state='failed' returning id,state"
-          q "select jobname,schedule from cron.job order by jobid"
+          q() { jq -n --arg q "$1" '{query:$q}' | curl -s -X POST -H "Authorization: Bearer $T" -H "Content-Type: application/json" "https://api.supabase.com/v1/projects/$REF/database/query" -d @- | cut -c1-900; echo; }
+          echo "== RESPOSTAS"; q "select status_code,left(content,120) c,created from net._http_response order by created desc limit 4"
+          echo "== RETRY"; q "select public.fox_retry_failed() n"
+          echo "== HORA"; q "select now() at time zone 'America/Sao_Paulo' agora"
