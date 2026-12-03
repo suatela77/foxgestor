@@ -13,5 +13,8 @@ jobs:
       - name: Consultas (somente leitura)
         run: |
           q() { jq -n --arg q "$1" '{query:$q}' | curl -s -X POST -H "Authorization: Bearer $T" -H "Content-Type: application/json" "https://api.supabase.com/v1/projects/$REF/database/query" -d @- | cut -c1-2500; echo; }
-          echo "== TABELAS"; q "select table_name from information_schema.tables where table_schema='public' order by 1"
-          echo "== COLUNAS WHATS"; q "select table_name,column_name from information_schema.columns where table_schema='public' and (table_name ilike '%whats%' or table_name ilike '%instance%' or table_name ilike '%reminder%' or table_name ilike '%log%' or table_name ilike '%message%' or table_name ilike '%connection%') order by 1,2"
+          echo "== ENVIOS POR DIA/ESTADO"; q "select send_date,state,http_status,count(*) n from public.fox_reminder_jobs group by 1,2,3 order by 1 desc limit 14"
+          echo "== ULTIMOS ENVIOS"; q "select send_date,state,http_status,attempted_at,finished_at,offset_days,left(number,4)||'***' num from public.fox_reminder_jobs order by created_at desc limit 8"
+          echo "== CONFIG"; q "select enabled,last_enqueued,next_send_at from public.fox_reminder_settings"
+          echo "== RENOVACOES"; q "select * from (select state,count(*) n,max(created_at) ultimo from public.fox_renewal_jobs group by 1) x"
+          echo "== INSTANCIA"; q "select instance_name from public.fox_whatsapp_accounts"
