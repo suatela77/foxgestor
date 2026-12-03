@@ -12,8 +12,8 @@ begin
      and created_at > now() - interval '24 hours'
      and finished_at < now() - interval '3 minutes';
   get diagnostics k = row_count; n := n + k;
-  -- avisos de vencimento: só dentro da janela de envio (9h–12h) e no mesmo dia
-  if h >= 9 and h < 12 then
+  -- avisos de vencimento: só dentro da janela de envio (9h–18h) e no mesmo dia
+  if h >= 9 and h < 18 then
     update public.fox_reminder_jobs
        set state = 'queued', claim_token = null, finished_at = null, tentativas = tentativas + 1
      where state = 'failed' and http_status >= 500 and tentativas < 3
