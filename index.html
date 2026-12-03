@@ -906,6 +906,20 @@ Obs: cliente pagou via Pix`,className:"w-full min-h-[110px] bg-[#171717] border 
   const dialog=document.createElement('dialog');dialog.id='fox-whatsapp-dialog';dialog.style.cssText='width:min(440px,calc(100vw - 24px));max-height:85vh;overflow:auto;box-sizing:border-box;padding:20px;background:#171717;color:white;border:2px solid #00d879;border-radius:18px;font:15px system-ui';
   dialog.innerHTML='<h2>WhatsApp do Fox</h2><p class="connection" role="status">Consulte sua conexão.</p><p class="destination"></p><p>Mensagem de teste: “Teste do Gestor Fox: integração com WhatsApp funcionando.”</p><button class="refresh" type="button">Atualizar conexão</button><button class="test" type="button" disabled>Enviar teste</button><p class="result" role="status"></p><p>Os avisos de vencimento seguem a configuração de cada cliente. Confira a confirmação de renovação no histórico abaixo.</p><button class="close" type="button">Fechar</button>';
   document.body.appendChild(dialog);
+  const alertBox=document.createElement('button');alertBox.type='button';alertBox.id='fox-wa-alert';alertBox.style.cssText='display:none;width:calc(100% - 24px);max-width:440px;margin:8px auto;padding:14px 16px;background:#b00020;color:#fff;border:2px solid #ff6b6b;border-radius:12px;font:700 15px/21px system-ui;text-align:left;box-shadow:0 0 14px rgba(255,60,60,.6)';
+  document.body.insertBefore(alertBox,document.getElementById('root'));alertBox.onclick=()=>open.click();
+  async function checkFalhas(){
+   try{
+    const now=Date.now(),day=new Date(now-24*3600e3).toISOString(),m10=now-10*60e3,m30=now-30*60e3,h12=now-12*3600e3;
+    const cols='state,http_status,finished_at,created_at';
+    const [r,a]=await Promise.all([client.from('fox_renewal_jobs').select(cols).gte('created_at',day).in('state',['failed','unknown','queued']),client.from('fox_reminder_jobs').select(cols).gte('created_at',day).in('state',['failed','unknown','queued'])]);
+    if(r.error&&a.error)return;
+    const rows=[...(r.data||[]),...(a.data||[])];
+    const bad=rows.filter(x=>x.state==='queued'?(new Date(x.created_at).getTime()<m30&&new Date(x.created_at).getTime()>h12):((x.http_status==null||x.http_status>=500)&&x.finished_at&&new Date(x.finished_at).getTime()<m10));
+    if(bad.length){alertBox.textContent='⚠️ '+bad.length+(bad.length===1?' mensagem não saiu':' mensagens não saíram')+'. O WhatsApp pode estar com problema. Toque aqui para conferir a conexão.';alertBox.style.display='block'}else alertBox.style.display='none';
+   }catch{}
+  }
+  setTimeout(checkFalhas,3000);setInterval(checkFalhas,5*60e3);dialog.addEventListener('close',()=>setTimeout(checkFalhas,1500));
   const history=document.createElement('div');history.innerHTML='<h3>Confirmações de renovação</h3><button type="button">Atualizar histórico</button><p role="status">Consulte o resultado dos envios.</p>';dialog.appendChild(history);
   history.querySelector('button').onclick=async()=>{const out=history.querySelector('p');out.textContent='Consultando…';try{const result=await client.from('fox_renewal_jobs').select('client_name,due_date,state').order('created_at',{ascending:false}).limit(10);if(result.error)throw result.error;out.replaceChildren();const labels={queued:'Aguardando envio',sending:'Enviando',accepted:'Aceita pelo WhatsApp',failed:'Falha no envio',unknown:'Resultado não confirmado',cancelled:'Cancelada'};if(!result.data.length)out.textContent='Nenhuma confirmação registrada.';for(const row of result.data){const line=document.createElement('div');line.textContent=row.client_name+' · '+row.due_date.split('-').reverse().join('/')+' · '+(labels[row.state]||row.state);out.appendChild(line)}}catch{out.textContent='Não foi possível consultar. Confira se a atualização do banco já foi instalada.'}};
 
