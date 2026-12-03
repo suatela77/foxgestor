@@ -1,0 +1,32 @@
+name: Estado do WhatsApp
+on:
+  workflow_dispatch:
+    inputs:
+      acao:
+        description: estado ou logout
+        default: estado
+      instancia:
+        description: nome da instância (só para logout)
+        default: ''
+permissions:
+  contents: read
+jobs:
+  e:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      REF: frwzzselizszeuvqldrs
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.54.11
+      - name: Função temporária
+        run: |
+          K=$(openssl rand -hex 20); echo "::add-mask::$K"
+          mkdir -p supabase/functions/fox-tmp-evo
+          sed "s/__KEY__/$K/" .github/tmpfn/index.ts > supabase/functions/fox-tmp-evo/index.ts
+          supabase functions deploy fox-tmp-evo --project-ref "$REF" --no-verify-jwt --use-api 2>&1 | tail -3
+          sleep 5
+          curl -s -X POST "https://$REF.supabase.co/functions/v1/fox-tmp-evo" -H "x-k: $K" -H "Content-Type: application/json" -d "{\"acao\":\"${{ inputs.acao }}\",\"instancia\":\"${{ inputs.instancia }}\"}" | jq . || true
+          curl -s -o /dev/null -w "apagar HTTP %{http_code}\n" -X DELETE -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$REF/functions/fox-tmp-evo"
