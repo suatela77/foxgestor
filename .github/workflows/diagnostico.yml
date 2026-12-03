@@ -10,9 +10,9 @@ jobs:
       T: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       REF: frwzzselizszeuvqldrs
     steps:
-      - name: Conferir
+      - name: Políticas de leitura
         run: |
-          q() { jq -n --arg q "$1" '{query:$q}' | curl -s -X POST -H "Authorization: Bearer $T" -H "Content-Type: application/json" "https://api.supabase.com/v1/projects/$REF/database/query" -d @- | cut -c1-900; echo; }
-          echo "== RESPOSTAS"; q "select status_code,left(content,120) c,created from net._http_response order by created desc limit 4"
-          echo "== RETRY"; q "select public.fox_retry_failed() n"
-          echo "== HORA"; q "select now() at time zone 'America/Sao_Paulo' agora"
+          q() { jq -n --arg q "$1" '{query:$q}' | curl -s -X POST -H "Authorization: Bearer $T" -H "Content-Type: application/json" "https://api.supabase.com/v1/projects/$REF/database/query" -d @- | cut -c1-1500; echo; }
+          q "select tablename,policyname,cmd,roles,qual from pg_policies where tablename in ('fox_reminder_jobs','fox_renewal_jobs')"
+          q "select relname,relrowsecurity from pg_class where relname in ('fox_reminder_jobs','fox_renewal_jobs')"
+          q "select table_name,grantee,privilege_type from information_schema.role_table_grants where table_name in ('fox_reminder_jobs','fox_renewal_jobs') and grantee in ('authenticated','anon')"
