@@ -231,16 +231,16 @@ document.addEventListener('input',function(event){if(ids.includes(event.target.i
 #root #fox-client-list .fox-client-actions>button:nth-child(n+3):not(:last-child){flex:1 1 100%!important}
 #root #fox-client-list .fox-client-card.fox-overdue{border-left-color:#ef5350!important}
 
-#root #fox-client-search-row{background:#1a0f05!important;border:2px solid #ff6a00!important;border-radius:18px!important;padding:12px!important;margin:0 0 10px!important;box-shadow:0 0 0 3px #ff6a0026,0 6px 18px #0008;flex-wrap:wrap!important;gap:10px!important}
-#root .fox-client-search-label{flex:0 0 100%;font-size:14px!important;font-weight:800!important;letter-spacing:.8px!important;color:#ffb27a!important;min-height:0!important;line-height:20px!important;margin:0!important}
-#root #fox-client-search{flex:1 1 0!important;min-width:0!important;height:60px!important;min-height:60px!important;font-size:19px!important;font-weight:600!important;padding:0 16px!important;border:2px solid #ffa04d!important;border-radius:14px!important;background:#fff!important;color:#111!important}
+#root #fox-client-search-row{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;align-items:center!important;gap:8px!important;background:#1a0f05!important;border:2px solid #ff6a00!important;border-radius:14px!important;padding:10px!important;margin:0 0 10px!important;box-shadow:none!important}
+#root .fox-client-search-label{grid-column:1 / -1!important;font-size:13px!important;font-weight:800!important;letter-spacing:.6px!important;color:#ffb27a!important;min-height:0!important;line-height:18px!important;margin:0!important}
+#root #fox-client-search{grid-column:1!important;width:100%!important;min-width:0!important;height:52px!important;min-height:52px!important;font-size:17px!important;font-weight:600!important;padding:0 14px!important;border:2px solid #ffa04d!important;border-radius:12px!important;background:#fff!important;color:#111!important;box-sizing:border-box!important}
 #root #fox-client-search::placeholder{color:#777!important;font-weight:500!important}
-#root #fox-client-search-row button{flex:0 0 auto!important;height:60px!important;min-height:60px!important;padding:0 16px!important;font-size:16px!important;font-weight:700!important;border-radius:14px!important;background:#2a2a2a!important;color:#fff!important;border:1px solid #666!important}
-#root .fox-client-count{flex:0 0 100%!important;font-size:15px!important;font-weight:800!important;color:#ffd0a8!important;padding:0 2px!important}
-#root #fox-client-list .fox-client-details>p:first-child{font-size:18px!important;line-height:24px!important}
-#root #fox-client-list .fox-client-details>p:last-child{font-size:15px!important;line-height:21px!important;color:#d0d0d0!important}
-#root #fox-client-list .fox-client-actions>button{font-size:15px!important;height:42px!important;min-height:42px!important}
-#root #fox-client-list .fox-client-actions>button:last-child{flex:0 0 46px!important;min-width:46px!important;width:46px!important}
+#root #fox-client-search-row button{grid-column:2!important;height:52px!important;min-height:52px!important;width:auto!important;padding:0 14px!important;font-size:15px!important;font-weight:700!important;border-radius:12px!important;background:#2a2a2a!important;color:#fff!important;border:1px solid #666!important}
+#root .fox-client-count{grid-column:1 / -1!important;font-size:14px!important;font-weight:800!important;color:#ffd0a8!important;padding:0 2px!important;line-height:18px!important}
+#root #fox-client-list .fox-client-details>p:first-child{font-size:17px!important;line-height:22px!important}
+#root #fox-client-list .fox-client-details>p:last-child{font-size:14px!important;line-height:20px!important;color:#cfcfcf!important}
+#root #fox-client-list .fox-client-actions>button{font-size:14px!important;height:40px!important;min-height:40px!important}
+#root #fox-client-list .fox-client-actions>button:last-child{flex:0 0 44px!important;min-width:44px!important;width:44px!important}
 </style>
 </head>
 <body>
