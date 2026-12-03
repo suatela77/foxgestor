@@ -840,7 +840,7 @@ Obs: cliente pagou via Pix`,className:"w-full min-h-[110px] bg-[#171717] border 
  'use strict';
  const url='https://frwzzselizszeuvqldrs.supabase.co',key='sb_publishable_vco1QYdmDagaCOKCRaujhg_1TfGHeyS';
  const masterUid='84560942-007c-4291-8f8a-a64466adb345';
- const fields={fox_clientes:'clientes',fox_clientes_planos:'planos',fox_listas:'listas',fox_receitas:'receitas',fox_despesas:'despesas'};
+ const fields={fox_clientes:'clientes',fox_clientes_planos:'planos',fox_listas:'listas',fox_receitas:'receitas',fox_despesas:'despesas',fox_revendedores:'revendedores'};
  const raw=window.localStorage;let client,user,account,payload,revision=0,lastSaved='',timer,busy=false,blocked=false,started=false,dirty=false;
  let recovering=new URLSearchParams(location.hash.slice(1)).get('type')==='recovery';
  const idleLimit=30*60*1000;let lastActivity=Date.now(),leaving=false;
@@ -864,7 +864,7 @@ Obs: cliente pagou via Pix`,className:"w-full min-h-[110px] bg-[#171717] border 
  // Compara o conteúdo sem depender da ordem das chaves retornadas pelo JSONB.
  function stable(value){return JSON.stringify(value,function(k,v){if(v&&typeof v==='object'&&!Array.isArray(v)){const sorted={};for(const key of Object.keys(v).sort())sorted[key]=v[key];return sorted}return v})}
  function cacheKey(suffix){return 'fox_cloud_'+user.id+'_'+suffix}
- function validate(data){if(!data||typeof data!=='object')throw Error('Dados online inválidos.');for(const field of Object.values(fields))if(!Array.isArray(data[field]))throw Error('Dados inválidos: '+field);return data}
+ function validate(data){if(!data||typeof data!=='object')throw Error('Dados online inválidos.');if(data.revendedores===undefined)data.revendedores=[];for(const field of Object.values(fields))if(!Array.isArray(data[field]))throw Error('Dados inválidos: '+field);return data}
  function pending(){return JSON.parse(raw.getItem(cacheKey('pending'))||'null')}
  function remember(){raw.setItem(cacheKey('pending'),JSON.stringify({payload,revision}));dirty=true}
  function status(text){const el=document.getElementById('fox-cloud-status');if(el)el.textContent=text;message.textContent=text}
@@ -896,10 +896,72 @@ Obs: cliente pagou via Pix`,className:"w-full min-h-[110px] bg-[#171717] border 
  function change(k,value){if(blocked)throw Error('Sincronização bloqueada; confira o aviso.');const field=fields[k];const rows=value===null?[]:JSON.parse(value);if(!Array.isArray(rows))throw Error('Formato inválido: '+field);if(stable(payload[field])===stable(rows))return;payload[field]=rows;remember();status('☁️ Alterações pendentes');clearTimeout(timer);timer=setTimeout(flush,500)}
  function installStorage(){
   const session=JSON.stringify({id:null,tipo:account.role,login:user.email,nome:account.role==='master'?'MASTER':'REVENDEDOR',cloudUid:user.id});
+  window.foxRevAPI={get:()=>payload.revendedores||[],set:rows=>change('fox_revendedores',JSON.stringify(rows)),servers:()=>(payload.listas||[]).map(l=>l&&l.nome).filter(Boolean)};
   window.FOX_REVENDA=null;window.FOX_MASTER_KEY='fox_clientes';window.FOX_RECEITA_KEY='fox_receitas';window.FOX_CLOUD_MODE=true;
   window.foxStorage={getItem(k){if(k==='fox_sessao_atual')return session;if(k==='clientes')k='fox_clientes';if(fields[k])return JSON.stringify(payload[fields[k]]);if(k==='fox_clientes_planos_import_20261010')return '1';return raw.getItem(cacheKey(k))},setItem(k,value){if(k==='fox_sessao_atual')return;if(k==='clientes')k='fox_clientes';if(fields[k])return change(k,value);raw.setItem(cacheKey(k),String(value))},removeItem(k){if(k==='fox_sessao_atual'){window.foxCloudLogout();return}if(fields[k])return change(k,null);raw.removeItem(cacheKey(k))},key(i){return raw.key(i)},get length(){return raw.length}};
  }
 
+
+ function setupRevendedores(){
+  const norm=t=>String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+  const brl=n=>'R$ '+(Number(n)||0).toFixed(2).replace('.',',');
+  const num=t=>{const v=Number(String(t||'').replace(/\./g,'').replace(',','.'));return Number.isFinite(v)?v:NaN};
+  const open=document.createElement('button');open.textContent='🤝 Revendedores';open.style.cssText='display:block;margin:12px auto;padding:12px 20px;background:#ff6a00;color:#111;border:0;border-radius:12px;font:700 16px system-ui';
+  const root=document.getElementById('root');document.body.insertBefore(open,root);
+  const dlg=document.createElement('dialog');dlg.id='fox-rev-dialog';dlg.style.cssText='width:min(480px,calc(100vw - 20px));max-height:90vh;overflow:auto;box-sizing:border-box;padding:16px;background:#171717;color:#fff;border:2px solid #ff6a00;border-radius:18px;font:16px/1.4 system-ui';
+  document.body.appendChild(dlg);
+  const st=document.createElement('style');st.textContent='#fox-rev-dialog::backdrop{background:#000a}#fox-rev-dialog button{font:700 15px system-ui;border:0;border-radius:10px;padding:0 14px;height:44px;cursor:pointer}#fox-rev-dialog input,#fox-rev-dialog textarea{width:100%;box-sizing:border-box;background:#fff;color:#111;border:2px solid #ffa04d;border-radius:10px;padding:10px 12px;font:600 17px system-ui;margin:4px 0 10px}#fox-rev-dialog label{display:block;font-weight:800;font-size:14px;color:#ffb27a}#fox-rev-dialog .b1{background:#ff6a00;color:#111}#fox-rev-dialog .b2{background:#2a2a2a;color:#fff;border:1px solid #666}#fox-rev-dialog .bx{background:#5a0f14;color:#fff}.fox-rev-card{background:#141414;border:1px solid #3a3a3a;border-left:4px solid #ff6a00;border-radius:12px;padding:12px;margin:10px 0}.fox-rev-row{display:flex;gap:8px;align-items:center}';document.head.appendChild(st);
+  const el=(tag,props,...kids)=>{const e=document.createElement(tag);if(props)Object.assign(e,props);for(const k of kids)e.append(k);return e};
+  const api=()=>window.foxRevAPI;
+  const rows=()=>api().get();
+  function save(list){try{api().set(list);return true}catch(e){alert(e.message||'Não foi possível salvar agora.');return false}}
+  let q='';
+  function totalOf(r){return (r.servidores||[]).reduce((s,x)=>s+(Number(x.valor)||0),0)}
+  function list(){
+   dlg.replaceChildren();
+   const all=rows(),f=all.filter(r=>!q||norm(r.nome).includes(norm(q))||norm(r.whatsapp).includes(norm(q))||(r.servidores||[]).some(s=>norm(s.servidor).includes(norm(q))));
+   dlg.append(el('h2',{textContent:'🤝 Revendedores de servidor'}));
+   const top=el('div',{className:'fox-rev-row'});top.append(el('button',{className:'b1',textContent:'+ Novo revendedor',onclick:()=>form(null)}),el('button',{className:'b2',textContent:'Fechar',onclick:()=>dlg.close()}));dlg.append(top);
+   const s=el('input',{type:'search',placeholder:'🔍 Pesquisar revendedor ou servidor...',value:q,oninput:e=>{q=e.target.value;const pos=e.target.selectionStart;list();const n=dlg.querySelector('input[type=search]');n.focus();n.setSelectionRange(pos,pos)}});s.style.marginTop='12px';dlg.append(s);
+   const total=all.reduce((a,r)=>a+totalOf(r),0);
+   dlg.append(el('p',{textContent:f.length+(f.length===1?' revendedor':' revendedores')+' · Total mensal: '+brl(total),style:'font-weight:800;color:#ffd0a8;margin:4px 0'}));
+   if(!all.length)dlg.append(el('p',{textContent:'Nenhum revendedor cadastrado ainda. Toque em "+ Novo revendedor".',style:'color:#bbb'}));
+   for(const r of f){
+    const c=el('div',{className:'fox-rev-card'});
+    c.append(el('div',{textContent:r.nome,style:'font-weight:800;font-size:18px'}));
+    const zap=String(r.whatsapp||'').replace(/\D/g,'');
+    if(zap){const a=el('a',{textContent:'📱 '+r.whatsapp,href:'https://wa.me/'+(zap.length<=11?'55'+zap:zap),target:'_blank',rel:'noopener'});a.style.cssText='color:#7CFFB2;font-weight:700;text-decoration:none';c.append(a)}
+    if(r.obs)c.append(el('div',{textContent:r.obs,style:'color:#cfcfcf;font-size:14px;margin-top:4px'}));
+    const ul=el('div',{style:'margin:8px 0'});
+    for(const sv of r.servidores||[])ul.append(el('div',{textContent:'• '+sv.servidor+' — '+brl(sv.valor),style:'font-size:15px'}));
+    if(!(r.servidores||[]).length)ul.append(el('div',{textContent:'Nenhum servidor cadastrado',style:'color:#999;font-size:14px'}));
+    c.append(ul,el('div',{textContent:'Total que ele paga: '+brl(totalOf(r)),style:'font-weight:800;color:#ffd0a8'}));
+    const bar=el('div',{className:'fox-rev-row',style:'margin-top:10px'});
+    bar.append(el('button',{className:'b2',textContent:'✏️ Editar',style:'flex:1',onclick:()=>form(r)}),el('button',{className:'bx',textContent:'🗑️',style:'width:50px',title:'Excluir',onclick:()=>{if(confirm('Excluir o revendedor '+r.nome+'?')){save(rows().filter(x=>x.id!==r.id));list()}}}));
+    c.append(bar);dlg.append(c)}
+  }
+  function form(r){
+   dlg.replaceChildren();const isNew=!r;const data=r?JSON.parse(JSON.stringify(r)):{id:Date.now()+'_'+Math.random().toString(36).slice(2,7),nome:'',whatsapp:'',obs:'',servidores:[]};
+   dlg.append(el('h2',{textContent:isNew?'Novo revendedor':'Editar revendedor'}));
+   const nome=el('input',{placeholder:'Nome do revendedor',value:data.nome});const zap=el('input',{placeholder:'WhatsApp com DDD',inputMode:'tel',value:data.whatsapp});const obs=el('textarea',{placeholder:'Observações (opcional)',rows:2,value:data.obs||''});
+   dlg.append(el('label',{textContent:'Nome *'}),nome,el('label',{textContent:'WhatsApp'}),zap,el('label',{textContent:'Observações'}),obs,el('label',{textContent:'Servidores que ele tem com você e o valor'}));
+   const dl=el('datalist',{id:'fox-rev-servers'});try{for(const l of (api().servers()||[]))dl.append(el('option',{value:l}))}catch{}dlg.append(dl);
+   const box=el('div');dlg.append(box);
+   function drawServers(){box.replaceChildren();data.servidores.forEach((sv,i)=>{const row=el('div',{className:'fox-rev-row',style:'flex-wrap:wrap;gap:0 8px;border-bottom:1px solid #333;margin-bottom:6px'});const n=el('input',{placeholder:'Servidor',value:sv.servidor,oninput:e=>{sv.servidor=e.target.value}});n.setAttribute('list','fox-rev-servers');n.style.cssText='flex:1 1 100%';const v=el('input',{placeholder:'Valor R$',inputMode:'decimal',value:sv.valor===''||sv.valor==null?'':String(sv.valor).replace('.',','),oninput:e=>{sv.valor=e.target.value}});v.style.cssText='flex:1 1 0;width:auto';row.append(n,v,el('button',{className:'bx',textContent:'✕',style:'width:50px;flex:0 0 50px;margin-bottom:10px',onclick:()=>{data.servidores.splice(i,1);drawServers()}}));box.append(row)})}
+   drawServers();
+   dlg.append(el('button',{className:'b2',textContent:'+ Adicionar servidor',style:'width:100%;margin-bottom:12px',onclick:()=>{data.servidores.push({servidor:'',valor:''});drawServers()}}));
+   const err=el('p',{style:'color:#ff9b9b;font-weight:700;margin:0 0 8px'});dlg.append(err);
+   const bar=el('div',{className:'fox-rev-row'});
+   bar.append(el('button',{className:'b1',textContent:'Salvar',style:'flex:1',onclick:()=>{
+    const nm=nome.value.trim();if(!nm){err.textContent='Preencha o nome do revendedor.';nome.focus();return}
+    const sv=[];for(const x of data.servidores){const s=String(x.servidor||'').trim();if(!s&&(x.valor===''||x.valor==null))continue;if(!s){err.textContent='Escreva o nome do servidor ou apague a linha.';return}const val=x.valor===''||x.valor==null?0:num(x.valor);if(!Number.isFinite(val)||val<0){err.textContent='Valor inválido em "'+s+'".';return}sv.push({servidor:s,valor:val})}
+    const rec={id:data.id,nome:nm,whatsapp:zap.value.trim(),obs:obs.value.trim(),servidores:sv};
+    const cur=rows();const next=isNew?[...cur,rec]:cur.map(x=>x.id===rec.id?rec:x);
+    if(save(next.sort((a,b)=>norm(a.nome).localeCompare(norm(b.nome)))))list()}}),el('button',{className:'b2',textContent:'Cancelar',onclick:list}));
+   dlg.append(bar);nome.focus();
+  }
+  open.onclick=()=>{q='';list();dlg.showModal()};
+ }
 
  function setupWhatsApp(){
   const open=document.createElement('button');open.textContent='WhatsApp';open.style.cssText='display:block;margin:12px auto;padding:12px 20px;background:#00d879;color:#111;border:0;border-radius:12px;font:700 16px system-ui';document.body.insertBefore(open,document.getElementById('root'));
@@ -1188,6 +1250,7 @@ Obs: cliente pagou via Pix`,className:"w-full min-h-[110px] bg-[#171717] border 
   }
   
   setupWhatsApp();
+  setupRevendedores();
   setupCredits();
   if(account.role==='master')setupTrialAdmin();
   else {
