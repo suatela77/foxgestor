@@ -10,13 +10,10 @@ jobs:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       REF: frwzzselizszeuvqldrs
     steps:
-      - uses: supabase/setup-cli@v1
-        with:
-          version: 2.54.11
       - name: Ler funções (somente leitura)
         run: |
-          curl -s -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$REF/functions" | jq -r '.[]|.slug+" verify_jwt="+(.verify_jwt|tostring)'
-          mkdir -p w && cd w
-          for f in $(curl -s -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$REF/functions" | jq -r '.[].slug'); do supabase functions download "$f" --project-ref "$REF" --use-api >/dev/null 2>&1 || true; done
-          echo "== ARQUIVOS"; find . -name "*.ts" | head -30
-          echo "== TRECHOS"; grep -rnE "logout|connectionState|instance/(connect|create|delete|restart)|pairing|number=|Authorization|apikey|disconnected" --include=*.ts . | grep -v "^./node_modules" | cut -c1-220 | head -80
+          for f in fox-whatsapp-connect fox-whatsapp; do
+            echo "=== $f"; curl -s -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$REF/functions/$f/body" -o b.bin; file b.bin | cut -c1-100
+            (mkdir -p x_$f && cd x_$f && (unzip -qo ../b.bin 2>/dev/null || cp ../b.bin index.ts); find . -type f | head)
+            grep -rnE "logout|connectionState|instance/|pairing|number|apikey|state|disconnect|status" x_$f | cut -c1-200 | head -60
+          done
