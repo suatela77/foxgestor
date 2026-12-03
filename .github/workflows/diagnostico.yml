@@ -10,9 +10,9 @@ jobs:
       T: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       REF: frwzzselizszeuvqldrs
     steps:
-      - uses: actions/checkout@v4
-      - name: Políticas de leitura
+      - name: Ler regra de salvamento
         run: |
-          q() { jq -n --arg q "$1" '{query:$q}' | curl -s -X POST -H "Authorization: Bearer $T" -H "Content-Type: application/json" "https://api.supabase.com/v1/projects/$REF/database/query" -d @- | cut -c1-1500; echo; }
-          q "$(cat .github/servidor/leitura-avisos.sql)"
-          q "select tablename,policyname,cmd from pg_policies where tablename='fox_reminder_jobs'"
+          q() { jq -n --arg q "$1" '{query:$q}' | curl -s -X POST -H "Authorization: Bearer $T" -H "Content-Type: application/json" "https://api.supabase.com/v1/projects/$REF/database/query" -d @- ; echo; }
+          for f in fox_save_state; do echo "=== $f"; q "select pg_get_functiondef(p.oid) d from pg_proc p where proname='$f'" | jq -r '.[0].d' | head -70; done
+          echo "== TRIGGERS"; q "select tgname from pg_trigger where tgrelid='public.fox_state'::regclass and not tgisinternal"
+          echo "== CHAVES"; q "select user_id::text, jsonb_object_keys(payload) k from public.fox_state"
