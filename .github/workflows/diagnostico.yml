@@ -14,8 +14,5 @@ jobs:
         run: |
           curl -s -H "Authorization: Bearer $T" "https://api.supabase.com/v1/projects/$REF/functions/fox-avisos/body" -o b.bin
           mkdir -p x && cd x && (unzip -qo ../b.bin 2>/dev/null || cp ../b.bin index.ts); cd ..
-          echo "== IMPORTS/ANTES"; grep -a -n -B3 "^function serviceKey" x/index.ts | cut -c1-300
-          grep -a -n "^import\|createClient" x/index.ts | head -5 | cut -c1-200
-          echo "== MAIS NA FUNÇAO: cron e fila"
-          q() { jq -n --arg q "$1" '{query:$q}' | curl -s -X POST -H "Authorization: Bearer $T" -H "Content-Type: application/json" "https://api.supabase.com/v1/projects/$REF/database/query" -d @- ; echo; }
-          for f in fox_enqueue_reminders fox_finish_reminder; do echo "=== $f"; q "select pg_get_functiondef(p.oid) d from pg_proc p where proname='$f'" | jq -r '.[0].d' | head -60; done
+          echo "== IMPORT"; sed -n '18,21p' x/index.ts | grep -a -o "import [^;]*;" | head -3
+          echo "== COLS TABELA"; echo "== TRAILER"; grep -a -n "Deno.serve" x/index.ts | head -3
