@@ -20,6 +20,11 @@ Deno.serve(async (req) => {
       await new Promise((r) => setTimeout(r, 4000));
       o.depois = await evo('GET', '/instance/connectionState/' + n);
     }
+    if (b.acao === 'delete' && a.instance_name === b.instancia) {
+      o.apagar = await evo('DELETE', '/instance/delete/' + n);
+      await new Promise((r) => setTimeout(r, 3000));
+      o.depois = await evo('GET', '/instance/connectionState/' + n);
+    }
     out.push(o);
   }
   return new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json' } });
