@@ -15,5 +15,5 @@ jobs:
           for f in fox-whatsapp-connect fox-whatsapp; do
             echo "=== $f"; curl -s -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$REF/functions/$f/body" -o b.bin; file b.bin | cut -c1-100
             (mkdir -p x_$f && cd x_$f && (unzip -qo ../b.bin 2>/dev/null || cp ../b.bin index.ts); find . -type f | head)
-            grep -rnE "logout|connectionState|instance/|pairing|number|apikey|state|disconnect|status" x_$f | cut -c1-200 | head -60
+            grep -anE "logout|connectionState|instance/|pairing|number|apikey|state|disconnect|status" x_$f/index.ts | cut -c1-200 | head -90
           done
