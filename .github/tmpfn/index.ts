@@ -16,7 +16,7 @@ Deno.serve(async (req) => {
     const o: Record<string, unknown> = { user: String(a.user_id).slice(0, 8), inst: a.instance_name, estado: await evo('GET', '/instance/connectionState/' + n) };
     if (b.acao === 'logout' && a.instance_name === b.instancia) o.logout = await evo('DELETE', '/instance/logout/' + n);
     if (b.acao === 'restart' && a.instance_name === b.instancia) {
-      o.restart = await evo('PUT', '/instance/restart/' + n);
+      o.restart = await evo('POST', '/instance/restart/' + n);
       await new Promise((r) => setTimeout(r, 4000));
       o.depois = await evo('GET', '/instance/connectionState/' + n);
     }
