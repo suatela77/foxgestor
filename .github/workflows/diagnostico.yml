@@ -7,13 +7,12 @@ jobs:
   d:
     runs-on: ubuntu-latest
     env:
-      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      T: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       REF: frwzzselizszeuvqldrs
     steps:
-      - name: Ler funções (somente leitura)
+      - name: Consultas (somente leitura)
         run: |
-          for f in fox-whatsapp-connect fox-whatsapp; do
-            echo "=== $f"; curl -s -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$REF/functions/$f/body" -o b.bin; file b.bin | cut -c1-100
-            (mkdir -p x_$f && cd x_$f && (unzip -qo ../b.bin 2>/dev/null || cp ../b.bin index.ts); find . -type f | head)
-            grep -anE "logout|connectionState|instance/|pairing|number|apikey|state|disconnect|status" x_$f/index.ts | cut -c1-200 | head -90
-          done
+          q() { jq -n --arg q "$1" '{query:$q}' | curl -s -X POST -H "Authorization: Bearer $T" -H "Content-Type: application/json" "https://api.supabase.com/v1/projects/$REF/database/query" -d @- ; echo; }
+          for f in fox_invoke_reminders fox_invoke_renewals; do echo "=== $f"; q "select pg_get_functiondef(p.oid) d from pg_proc p where proname='$f'" | jq -r '.[0].d' | head -60; done
+          echo "=== NOMES"; q "select proname from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and proname like 'fox_%' order by 1" | jq -r '.[].proname' | tr '\n' ' '
+          echo; echo "=== ESTADOS"; q "select 'rem' t,state,count(*) from public.fox_reminder_jobs group by 2 union all select 'ren',state,count(*) from public.fox_renewal_jobs group by 2"
