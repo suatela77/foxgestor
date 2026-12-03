@@ -21,6 +21,9 @@ Deno.serve(async (req) => {
       o.depois = await evo('GET', '/instance/connectionState/' + n);
     }
     if (b.acao === 'delete' && a.instance_name === b.instancia) {
+      o.restart = await evo('POST', '/instance/restart/' + n);
+      await new Promise((r) => setTimeout(r, 6000));
+      o.logout = await evo('DELETE', '/instance/logout/' + n);
       o.apagar = await evo('DELETE', '/instance/delete/' + n);
       await new Promise((r) => setTimeout(r, 3000));
       o.depois = await evo('GET', '/instance/connectionState/' + n);
