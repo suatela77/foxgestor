@@ -10,10 +10,10 @@ jobs:
       T: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       REF: frwzzselizszeuvqldrs
     steps:
-      - name: Ler fox-avisos
+      - uses: actions/checkout@v4
+      - name: Ligar reenvio automático
         run: |
-          for f in fox-avisos; do
-            curl -s -H "Authorization: Bearer $T" "https://api.supabase.com/v1/projects/$REF/functions/$f/body" -o b.bin
-            mkdir -p x && cd x && (unzip -qo ../b.bin 2>/dev/null || cp ../b.bin index.ts); cd ..
-            echo "=== $f"; awk 'NR<=230' x/index.ts | cut -c1-200
-          done
+          q() { jq -n --arg q "$1" '{query:$q}' | curl -s -X POST -H "Authorization: Bearer $T" -H "Content-Type: application/json" "https://api.supabase.com/v1/projects/$REF/database/query" -d @- ; echo; }
+          echo "== APLICAR"; q "$(cat .github/servidor/reenvio.sql)"
+          echo "== CRON"; q "select jobname,schedule,active from cron.job order by jobid"
+          echo "== TESTE (nada a reenviar esperado)"; q "select public.fox_retry_failed() n"
