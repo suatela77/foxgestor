@@ -21,7 +21,10 @@ jobs:
         run: |
           set -e
           if [ -f .github/servidor/aplicar.sql ]; then
-            jq -n --rawfile q .github/servidor/aplicar.sql '{query:$q}' | curl -sf -X POST -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" "https://api.supabase.com/v1/projects/$REF/database/query" -d @- > /dev/null && echo "Alteração aplicada."
+            jq -n --rawfile q .github/servidor/aplicar.sql '{query:$q}' > /tmp/q.json
+            code=$(curl -s -o /tmp/r.json -w '%{http_code}' -X POST -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" "https://api.supabase.com/v1/projects/$REF/database/query" -d @/tmp/q.json)
+            if [ "$code" -ge 300 ]; then echo "ERRO $code"; head -c 1500 /tmp/r.json; echo; exit 1; fi
+            echo "Alteração aplicada."
           fi
       - name: Copiar funções e banco (criptografado)
         run: |
