@@ -985,6 +985,71 @@ Obs: cliente pagou via Pix`,className:"w-full min-h-[110px] bg-[#171717] border 
      c.append(bar);tb.append(c)}}
    if(f.length)dlg.append(tb);
   }
+  function mesForm(r,rec){
+   dlg.replaceChildren();const isNew=!rec;const ult=recs(r).filter(x=>x.tipo==='mensal').sort((a,b)=>String(b.mes).localeCompare(String(a.mes)))[0];
+   const d=rec?JSON.parse(JSON.stringify(rec)):{id:Date.now()+'_'+Math.random().toString(36).slice(2,7),tipo:'mensal',mes:hoje().slice(0,7),pago:false,vence:'',pagoEm:hoje(),itens:[]};
+   dlg.append(el('h2',{textContent:(isNew?'Fechar mês · ':'Editar cobrança · ')+r.nome}));
+   if(!(r.servidores||[]).length){dlg.append(el('p',{textContent:'Cadastre primeiro os servidores e o valor por ativo (botão Editar do revendedor).',style:'color:#ffb27a;font-weight:700'}),el('button',{className:'b2',textContent:'Voltar',onclick:list}));return}
+   const mes=el('input',{type:'month',value:d.mes});
+   const ativos={};for(const s of r.servidores){const it=(d.itens||[]).find(i=>norm(i.servidor)===norm(s.servidor));const prev=ult&&(ult.itens||[]).find(i=>norm(i.servidor)===norm(s.servidor));ativos[s.servidor]=it?String(it.ativos):(prev?String(prev.ativos):'')}
+   const totalEl=el('p',{style:'font-weight:800;font-size:18px;color:#ffd0a8;margin:6px 0 10px'});
+   const box=el('div');
+   const inputs=r.servidores.map(s=>{const inp=el('input',{inputMode:'numeric',placeholder:'Quantidade de ativos',value:ativos[s.servidor]});const sub=el('div',{style:'font-size:14px;color:#bbb;margin:-6px 0 10px'});const wrap=el('div',{},el('label',{textContent:s.servidor+' — '+brl(s.valor)+' por ativo'}),inp,sub);box.append(wrap);return {s,inp,sub}});
+   function calc(){let t=0;for(const {s,inp,sub} of inputs){const n=Number(inp.value.replace(/\D/g,''))||0;const v=n*(Number(s.valor)||0);t+=v;sub.textContent=n+' × '+brl(s.valor)+' = '+brl(v)}totalEl.textContent='Total do mês: '+brl(t);return t}
+   for(const {inp} of inputs)inp.oninput=calc;
+   const vence=el('input',{type:'date',value:d.vence||vencDoMes(d.mes,r.diaVenc)});let userVence=!!d.vence;vence.oninput=()=>{userVence=true};
+   mes.oninput=()=>{if(!userVence)vence.value=vencDoMes(mes.value||d.mes,r.diaVenc)};
+   let pago=d.pago;const st=el('div',{className:'fox-rev-row',style:'margin-bottom:8px'});const bP=el('button',{textContent:'✅ Pago',style:'flex:1'}),bF=el('button',{textContent:'⏳ Fiado (paga depois)',style:'flex:1'});
+   const venceBox=el('div',{},el('label',{textContent:'Pagar até o dia'}),vence);const quick=el('div',{className:'fox-rev-row',style:'margin:-4px 0 10px;flex-wrap:wrap'});for(const [t,n] of [['Hoje',0],['+7 dias',7],['+15 dias',15]])quick.append(el('button',{className:'b2',textContent:t,style:'height:36px;font-size:13px',onclick:()=>{userVence=true;vence.value=maisDias(n)}}));venceBox.append(quick);
+   const pagoEm=el('input',{type:'date',value:d.pagoEm||hoje()});const pagoBox=el('div',{},el('label',{textContent:'Pago em'}),pagoEm);
+   function drawSt(){bP.className=pago?'b1':'b2';bF.className=pago?'b2':'b1';venceBox.style.display=pago?'none':'block';pagoBox.style.display=pago?'block':'none'}
+   bP.onclick=()=>{pago=true;drawSt()};bF.onclick=()=>{pago=false;drawSt()};st.append(bP,bF);
+   dlg.append(el('label',{textContent:'Mês de referência'}),mes,box,totalEl,el('label',{textContent:'Situação'}),st,venceBox,pagoBox);drawSt();calc();
+   const err=el('p',{style:'color:#ff9b9b;font-weight:700;margin:0 0 8px'});dlg.append(err);
+   const bar=el('div',{className:'fox-rev-row'});
+   bar.append(el('button',{className:'b1',textContent:'Salvar',style:'flex:1',onclick:()=>{
+    if(!mes.value){err.textContent='Escolha o mês.';return}
+    const itens=inputs.map(({s,inp})=>({servidor:s.servidor,ativos:Number(inp.value.replace(/\D/g,''))||0,valor:Number(s.valor)||0})).filter(i=>i.ativos>0);
+    if(!itens.length){err.textContent='Informe a quantidade de ativos em pelo menos um servidor.';return}
+    if(!pago&&!vence.value){err.textContent='Informe até que dia ele vai pagar.';return}
+    const total=itens.reduce((a,i)=>a+i.ativos*i.valor,0);
+    const nr={id:d.id,tipo:'mensal',mes:mes.value,data:d.data||hoje(),servidor:'Mensalidade',qtd:itens.reduce((a,i)=>a+i.ativos,0),itens,valor:total,pago,vence:pago?'':vence.value,pagoEm:pago?(pagoEm.value||hoje()):''};
+    const dup=recs(r).find(x=>x.tipo==='mensal'&&x.mes===nr.mes&&x.id!==nr.id);if(dup&&!confirm('Já existe a cobrança de '+mesFmt(nr.mes)+'. Substituir?'))return;
+    upd(r.id,x=>{let l=recs(x).filter(y=>!(dup&&y.id===dup.id));l=isNew||dup?[...l.filter(y=>y.id!==nr.id),nr]:l.map(y=>y.id===nr.id?nr:y);x.recargas=l;return x});extrato(r.id,'todos')}}),el('button',{className:'b2',textContent:'Cancelar',onclick:()=>extrato(r.id,'todos')}));
+   dlg.append(bar);
+  }
+  function recForm(r,rec){
+   dlg.replaceChildren();const isNew=!rec;const d=rec?JSON.parse(JSON.stringify(rec)):{id:Date.now()+'_'+Math.random().toString(36).slice(2,7),data:hoje(),servidor:'',qtd:1,valor:0,pago:true,vence:'',pagoEm:hoje()};
+   dlg.append(el('h2',{textContent:(isNew?'Nova recarga · ':'Editar recarga · ')+r.nome}));
+   const sv=el('input',{placeholder:'Servidor',value:d.servidor});sv.setAttribute('list','fox-rev-servers2');const dl=el('datalist',{id:'fox-rev-servers2'});for(const s of r.servidores||[])dl.append(el('option',{value:s.servidor}));
+   const qtd=el('input',{inputMode:'numeric',value:String(d.qtd||1)});const val=el('input',{inputMode:'decimal',value:d.valor?String(d.valor).replace('.',','):''});
+   const preco=n=>{const s=(r.servidores||[]).find(x=>norm(x.servidor)===norm(n));return s?Number(s.valor)||0:0};
+   const totalEl=el('p',{style:'font-weight:800;color:#ffd0a8;margin:0 0 8px'});
+   let manual=!isNew;
+   function calc(){if(!manual){const t=(Number(qtd.value.replace(/\D/g,''))||0)*preco(sv.value);val.value=t?String(t.toFixed(2)).replace('.',','):''}const v=num(val.value);totalEl.textContent=Number.isFinite(v)?'Valor desta recarga: '+brl(v):''}
+   sv.oninput=()=>{manual=false;calc()};qtd.oninput=()=>{manual=false;calc()};val.oninput=()=>{manual=true;calc()};
+   const dt=el('input',{type:'date',value:d.data});
+   let pago=d.pago;const st=el('div',{className:'fox-rev-row',style:'margin-bottom:8px'});
+   const bP=el('button',{textContent:'✅ Pago',style:'flex:1'}),bF=el('button',{textContent:'⏳ Fiado (paga depois)',style:'flex:1'});
+   const vence=el('input',{type:'date',value:d.vence||maisDias(7)});const venceBox=el('div',{},el('label',{textContent:'Pagar até o dia'}),vence);
+   const quick=el('div',{className:'fox-rev-row',style:'margin:-4px 0 10px;flex-wrap:wrap'});for(const [t,n] of [['Hoje',0],['+7 dias',7],['+15 dias',15],['+30 dias',30]])quick.append(el('button',{className:'b2',textContent:t,style:'height:36px;font-size:13px',onclick:()=>{vence.value=maisDias(n)}}));venceBox.append(quick);
+   const pagoEm=el('input',{type:'date',value:d.pagoEm||hoje()});const pagoBox=el('div',{},el('label',{textContent:'Pago em'}),pagoEm);
+   function drawSt(){bP.className=pago?'b1':'b2';bF.className=pago?'b2':'b1';venceBox.style.display=pago?'none':'block';pagoBox.style.display=pago?'block':'none'}
+   bP.onclick=()=>{pago=true;drawSt()};bF.onclick=()=>{pago=false;drawSt()};st.append(bP,bF);
+   dlg.append(el('label',{textContent:'Servidor *'}),sv,dl,el('label',{textContent:'Quantidade de créditos'}),qtd,el('label',{textContent:'Valor total (R$)'}),val,totalEl,el('label',{textContent:'Data da recarga'}),dt,el('label',{textContent:'Situação'}),st,venceBox,pagoBox);
+   drawSt();calc();
+   const err=el('p',{style:'color:#ff9b9b;font-weight:700;margin:0 0 8px'});dlg.append(err);
+   const bar=el('div',{className:'fox-rev-row'});
+   bar.append(el('button',{className:'b1',textContent:'Salvar',style:'flex:1',onclick:()=>{
+    const s=sv.value.trim();if(!s){err.textContent='Escolha ou escreva o servidor.';return}
+    const q2=Number(qtd.value.replace(/\D/g,''));if(!q2){err.textContent='Informe a quantidade de créditos.';return}
+    const v=num(val.value);if(!Number.isFinite(v)||v<0){err.textContent='Informe um valor válido.';return}
+    if(!dt.value){err.textContent='Informe a data da recarga.';return}
+    if(!pago&&!vence.value){err.textContent='Informe até que dia ele vai pagar.';return}
+    const nr={id:d.id,data:dt.value,servidor:s,qtd:q2,valor:v,pago,vence:pago?'':vence.value,pagoEm:pago?(pagoEm.value||hoje()):''};
+    upd(r.id,x=>{x.recargas=isNew?[...recs(x),nr]:recs(x).map(y=>y.id===nr.id?nr:y);return x});extrato(r.id,'todos')}}),el('button',{className:'b2',textContent:'Cancelar',onclick:()=>isNew?list():extrato(r.id,'todos')}));
+   dlg.append(bar);
+  }
   function extrato(id,filtro){
    const r=rows().find(x=>x.id===id);if(!r){list();return}
    dlg.replaceChildren();dlg.append(el('h2',{textContent:'📄 Extrato · '+r.nome}));
