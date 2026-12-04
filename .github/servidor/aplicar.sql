@@ -149,8 +149,7 @@ and s.notify
 and s.due_date-p_day in (3,0,-2)
 and p_day>=a.access_start
 and public.fox_reminder_number(a.whatsapp) is not null;
-$function$
-
+$function$;
 
 -- Fotos das compras dos clientes (separadas do estado principal para não pesar a sincronização)
 create table if not exists public.fox_compras_fotos(
