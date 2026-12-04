@@ -1376,7 +1376,51 @@ Obs: cliente pagou via Pix`,className:"w-full min-h-[110px] bg-[#171717] border 
     if(!dt.value){err.textContent='Informe a data.';return}
     save(compras().map(z=>{if(z.id!==x.id)return z;const n={...z,parc:[...(z.parc||[]),{data:dt.value,valor:Math.round(v*100)/100}]};if(parcs(n)>=(Number(n.valor)||0)-0.004){n.pago=true;n.pagoEm=dt.value;n.vence=''}return n}));detalhe(cid)}}),el('button',{className:'b2',textContent:'Cancelar',onclick:()=>detalhe(cid)})));
   }
+  dlg.addEventListener('close',()=>setTimeout(()=>{try{decorar()}catch(e){}},50));
   open.onclick=()=>{q='';home();dlg.showModal()};
+  /* ===== Compras dentro do cartão de cada cliente (lista de Clientes) ===== */
+  const dig=t=>String(t||'').replace(/\D/g,'');
+  function achaCliente(card){
+   const eb=card.querySelector('.fox-client-actions button[aria-label^="Editar "]');
+   const nome=eb?eb.getAttribute('aria-label').replace(/^Editar\s+/,'').trim():'';
+   const ps=card.querySelectorAll('.fox-client-details p');const zap=ps[1]?dig(String(ps[1].textContent).split('•')[1]||''):'';
+   if(!nome)return null;
+   const mesmos=clientes().filter(c=>c&&norm(c.nome)===norm(nome));
+   if(mesmos.length<=1)return mesmos[0]||null;
+   return mesmos.find(c=>dig(c.zap)===zap)||mesmos[0];
+  }
+  function resumo(cid){
+   const cs=compras().filter(c=>String(c.clienteId)===String(cid)&&resta(c)>0);
+   const dv=cs.reduce((s,c)=>s+resta(c),0);
+   const atr=cs.filter(atrasado).reduce((s,c)=>s+resta(c),0);
+   const lim=maisDias(3);const prox=cs.filter(c=>!atrasado(c)&&c.vence&&c.vence<=lim).sort((a,b)=>a.vence.localeCompare(b.vence));
+   return {n:compras().filter(c=>String(c.clienteId)===String(cid)).length,dv,atr,prox};
+  }
+  function decorar(){
+   if(!api()||!document.body)return;
+   for(const card of document.querySelectorAll('.fox-client-card')){
+    const det=card.querySelector('.fox-client-details');if(!det)continue;
+    const c=achaCliente(card);if(!c)continue;
+    const r=resumo(c.id);
+    const chave=r.n+'|'+r.dv+'|'+r.atr+'|'+r.prox.map(x=>x.id+x.vence).join(',');
+    const velho=det.querySelector('.cp-chip');
+    if(velho&&velho.dataset.k===chave&&velho.dataset.c===String(c.id))continue;
+    if(velho)velho.remove();
+    const cor=r.atr>0?'#ff8a8a':(r.prox.length?'#ffd36b':(r.dv>0?'#ffd36b':'#bbb'));
+    let txt='🛒 Compras'+(r.n?' ('+r.n+')':' · registrar');
+    if(r.atr>0)txt='🔴 Compra vencida: '+brl(r.atr);
+    else if(r.prox.length){const p=r.prox[0];txt='⏳ Compra vence '+(p.vence===hoje()?'hoje':fmt(p.vence).slice(0,5))+': '+brl(resta(p))}
+    else if(r.dv>0)txt='🛒 Deve '+brl(r.dv)+' (compras)';
+    const b=el('button',{className:'cp-chip',textContent:txt+'  ▸',type:'button',onclick:e=>{e.stopPropagation();window.foxAbrirCompras(c.id)}});
+    b.dataset.k=chave;b.dataset.c=String(c.id);
+    b.style.cssText='display:inline-block;margin-top:6px;padding:6px 10px;border-radius:10px;border:1px solid '+cor+';background:#1d1d1d;color:'+cor+';font:800 12px system-ui;cursor:pointer;max-width:100%;text-align:left';
+    det.append(b);
+   }
+  }
+  window.foxAbrirCompras=cid=>{q='';detalhe(cid);if(!dlg.open)dlg.showModal()};
+  let tmr=0;const agenda=()=>{clearTimeout(tmr);tmr=setTimeout(()=>{try{decorar()}catch(e){}},120)};
+  new MutationObserver(agenda).observe(document.body,{childList:true,subtree:true});agenda();
+  setInterval(()=>{try{decorar()}catch(e){}},2000);
  }
  function setupWhatsApp(){
   const open=document.createElement('button');open.textContent='WhatsApp';open.style.cssText='display:block;margin:12px auto;padding:12px 20px;background:#00d879;color:#111;border:0;border-radius:12px;font:700 16px system-ui';document.body.insertBefore(open,document.getElementById('root'));
