@@ -150,3 +150,19 @@ and s.due_date-p_day in (3,0,-2)
 and p_day>=a.access_start
 and public.fox_reminder_number(a.whatsapp) is not null;
 $function$
+
+
+-- Fotos das compras dos clientes (separadas do estado principal para não pesar a sincronização)
+create table if not exists public.fox_compras_fotos(
+  id text primary key,
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  compra_id text not null,
+  dados text not null,
+  criado timestamptz not null default now()
+);
+create index if not exists fox_compras_fotos_compra_idx on public.fox_compras_fotos(user_id, compra_id);
+alter table public.fox_compras_fotos enable row level security;
+drop policy if exists fox_compras_fotos_dono on public.fox_compras_fotos;
+create policy fox_compras_fotos_dono on public.fox_compras_fotos for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+revoke all on public.fox_compras_fotos from anon;
+grant select, insert, delete on public.fox_compras_fotos to authenticated;
