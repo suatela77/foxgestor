@@ -10,8 +10,27 @@ jobs:
       T: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       REF: frwzzselizszeuvqldrs
     steps:
-      - name: Ler regras de aviso
+      - uses: actions/checkout@v4
+      - name: Testar avisos de revendedores (sem gravar nada)
         run: |
           q() { jq -n --arg q "$1" '{query:$q}' | curl -s -X POST -H "Authorization: Bearer $T" -H "Content-Type: application/json" "https://api.supabase.com/v1/projects/$REF/database/query" -d @- ; echo; }
-          echo "=== CANDIDATES"; q "select pg_get_functiondef(p.oid) d from pg_proc p where proname='fox_reminder_candidates'" | jq -r '.[0].d' | sed 's/^ *//' | head -150
-          echo "=== OUTRAS"; q "select proname, pg_get_function_arguments(p.oid) a from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and proname like 'fox_%remind%'" | jq -c '.[]'
+          U=84560942-007c-4291-8f8a-a64466adb345
+          echo "=== clientes hoje (qtd por offset)"; q "select offset_days, count(*) from public.fox_reminder_candidates('$U'::uuid,(now() at time zone 'America/Sao_Paulo')::date+0) group by 1"
+          cat > t.sql <<'SQL'
+          do $$ declare t text; d date := (now() at time zone 'America/Sao_Paulo')::date; begin
+            update public.fox_state set payload = jsonb_set(payload,'{revendedores}', jsonb_build_array(
+              jsonb_build_object('id','r1','nome','joão teste','whatsapp','22999990000','tipo','pre','recargas', jsonb_build_array(
+                jsonb_build_object('id','a','servidor','LISTA FOX','qtd',5,'valor',40,'pago',false,'vence',to_char(d+3,'YYYY-MM-DD')),
+                jsonb_build_object('id','b','servidor','LISTA FOX','qtd',1,'valor',8,'pago',false,'vence',to_char(d-2,'YYYY-MM-DD')),
+                jsonb_build_object('id','c','servidor','LISTA FOX','qtd',1,'valor',8,'pago',true,'vence',to_char(d,'YYYY-MM-DD')))),
+              jsonb_build_object('id','r2','nome','maria','whatsapp','22988887777','tipo','mensal','avisoAuto',true,'recargas', jsonb_build_array(
+                jsonb_build_object('id','m','tipo','mensal','mes','2026-11','servidor','Mensalidade','qtd',50,'valor',280,'pago',false,'vence',to_char(d,'YYYY-MM-DD'),
+                  'itens', jsonb_build_array(jsonb_build_object('servidor','LISTA FOX','ativos',30,'valor',5),jsonb_build_object('servidor','LISTA UNITV','ativos',20,'valor',6.5))))),
+              jsonb_build_object('id','r3','nome','sem aviso','whatsapp','22977776666','avisoAuto',false,'recargas', jsonb_build_array(
+                jsonb_build_object('id','z','servidor','X','qtd',1,'valor',8,'pago',false,'vence',to_char(d,'YYYY-MM-DD')))))) where user_id='84560942-007c-4291-8f8a-a64466adb345';
+            select string_agg(client_id||' off='||offset_days||' num='||number||E'\n'||message, E'\n-----\n') into t from public.fox_reminder_candidates('84560942-007c-4291-8f8a-a64466adb345'::uuid,d) where client_id like 'rev:%';
+            raise exception E'RESULTADO:\n%', coalesce(t,'(nenhum)');
+          end $$;
+          SQL
+          sed -i 's/^          //' t.sql
+          q "$(cat t.sql)" | jq -r '.message // .'

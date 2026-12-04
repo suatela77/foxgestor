@@ -1,3 +1,45 @@
+-- Avisos automáticos de revendedores (fiado e mensalidade), mesmo caminho dos avisos de clientes.
+create or replace function public.fox_reseller_notices(p_user uuid, p_day date)
+returns table(client_id text, due_date date, offset_days integer, number text, message text)
+language sql stable security definer set search_path = '' as $f$
+with rec as (
+  select r, x,
+    case when (x->>'vence') ~ '^\d{4}-\d{2}-\d{2}$' then (x->>'vence')::date end as due,
+    public.fox_reminder_number(r->>'whatsapp') as phone
+  from public.fox_state s
+  cross join lateral jsonb_array_elements(case when jsonb_typeof(s.payload->'revendedores')='array' then s.payload->'revendedores' else '[]'::jsonb end) r
+  cross join lateral jsonb_array_elements(case when jsonb_typeof(r->'recargas')='array' then r->'recargas' else '[]'::jsonb end) x
+  where s.user_id=p_user and public.fox_network_allowed(p_user)
+    and nullif(r->>'id','') is not null and nullif(x->>'id','') is not null
+    and coalesce(r->>'avisoAuto','true')<>'false'
+    and coalesce(x->>'pago','false')<>'true'
+    and (x->>'valor') ~ '^[0-9]+(\.[0-9]+)?$'
+), pend as (
+  select *, due-p_day as delta from rec where due is not null and phone is not null
+), sel as (
+  select *, case when delta in (3,0,-2) then delta end as off from pend
+)
+select
+  'rev:'||(r->>'id')||':'||(x->>'id'), due, off, phone,
+  '🦊 Olá, *'||upper(left(split_part(coalesce(nullif(trim(r->>'nome'),''),'revendedor'),' ',1),60))||'*! '||
+  case when x->>'tipo'='mensal'
+    then 'Fechamento da mensalidade de *'||to_char(to_date((x->>'mes')||'-01','YYYY-MM-DD'),'MM/YYYY')||E'*:\n'||
+      coalesce((select string_agg('• '||left(i->>'servidor',60)||': '||(i->>'ativos')||' ativos × R$ '||replace(to_char(round((i->>'valor')::numeric,2),'FM9999999990.00'),'.',',')||' = R$ '||replace(to_char(round(((i->>'ativos')::numeric*(i->>'valor')::numeric),2),'FM9999999990.00'),'.',','),E'\n')
+        from jsonb_array_elements(case when jsonb_typeof(x->'itens')='array' then x->'itens' else '[]'::jsonb end) i
+        where (i->>'ativos') ~ '^[0-9]+$' and (i->>'valor') ~ '^[0-9]+(\.[0-9]+)?$'),'')||E'\n'
+    else 'Recarga de *'||left(coalesce(x->>'servidor','servidor'),60)||'*'||
+      case when (x->>'qtd') ~ '^[0-9]+$' then ' ('||(x->>'qtd')||case when (x->>'qtd')='1' then ' crédito)' else ' créditos)' end else '' end||E'.\n'
+  end||
+  '💰 Valor: *R$ '||replace(to_char(round((x->>'valor')::numeric,2),'FM9999999990.00'),'.',',')||'*'||E'\n'||
+  case off
+    when 3 then '⏳ Vence em *3 dias* ('||to_char(due,'DD/MM')||E').'
+    when 0 then '⏳ Vence *hoje* ('||to_char(due,'DD/MM')||E').'
+    else '🔴 Venceu em *'||to_char(due,'DD/MM')||E'*.'
+  end||E'\nFaça o pagamento e envie o comprovante aqui. Se já pagou, desconsidere este aviso. 💚'
+from sel where off is not null;
+$f$;
+
+
 CREATE OR REPLACE FUNCTION public.fox_reminder_candidates(p_user uuid, p_day date)
  RETURNS TABLE(client_id text, due_date date, offset_days integer, number text, message text)
  LANGUAGE sql
@@ -60,6 +102,8 @@ with client_notices as (
 )
 select * from client_notices
 union all
+select * from public.fox_reseller_notices(p_user,p_day)
+union all
 select
  'fox-subscription:'||a.user_id::text,
  s.due_date,s.due_date-p_day,
@@ -103,4 +147,3 @@ and s.due_date-p_day in (3,0,-2)
 and p_day>=a.access_start
 and public.fox_reminder_number(a.whatsapp) is not null;
 $function$
-
