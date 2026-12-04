@@ -1120,10 +1120,10 @@ Obs: cliente pagou via Pix`,className:"w-full min-h-[110px] bg-[#171717] border 
    const val=el('input',{inputMode:'decimal',value:String(rs.toFixed(2)).replace('.',',')});const dt=el('input',{type:'date',value:hoje()});
    const info=el('p',{style:'font-weight:800;margin:4px 0 8px'});
    const quick=el('div',{className:'fox-rev-row',style:'margin:-2px 0 10px'});
-   quick.append(el('button',{className:'b2',textContent:'Total ('+brl(rs)+')',style:'flex:1;height:36px;font-size:13px',onclick:()=>{val.value=String(rs.toFixed(2)).replace('.',',');calc()}}),el('button',{className:'b2',textContent:'Metade',style:'flex:1;height:36px;font-size:13px',onclick:()=>{val.value=String((rs/2).toFixed(2)).replace('.',',');calc()}}));
+   quick.append(el('button',{className:'b2',textContent:'Total ('+brl(rs)+')',style:'flex:1;height:36px;font-size:13px',onclick:()=>{val.value=String(rs.toFixed(2)).replace('.',',');calc()}}),el('button',{className:'b2',textContent:'Parcial (digitar valor)',style:'flex:1;height:36px;font-size:13px',onclick:()=>{val.value='';calc();val.focus()}}));
    function calc(){const v=num(val.value);if(!Number.isFinite(v)||v<=0){info.textContent='';return}info.textContent=v>=rs-0.004?'✅ Quita tudo: fica pago.':'Depois deste pagamento ainda falta '+brl(rs-v)+'.';info.style.color=v>=rs-0.004?'#7CFFB2':'#ffd36b'}
    val.oninput=calc;calc();
-   dlg.append(el('label',{textContent:'Valor recebido (R$)'}),val,quick,info,el('label',{textContent:'Data do pagamento'}),dt);
+   dlg.append(el('label',{textContent:'Quanto ele pagou agora? (R$)'}),val,quick,info,el('label',{textContent:'Data do pagamento'}),dt);
    const err=el('p',{style:'color:#ff9b9b;font-weight:700;margin:0 0 8px'});dlg.append(err);
    const bar=el('div',{className:'fox-rev-row'});
    bar.append(el('button',{className:'b1',textContent:'Salvar pagamento',style:'flex:1',onclick:()=>{
