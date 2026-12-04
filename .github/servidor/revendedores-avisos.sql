@@ -5,7 +5,7 @@ language sql stable security definer set search_path = '' as $f$
 with rec as (
   select r, x,
     case when (x->>'vence') ~ '^\d{4}-\d{2}-\d{2}$' then (x->>'vence')::date end as due,
-    public.fox_reminder_number(r->>'whatsapp') as phone
+    case when (r->>'whatsapp') ~ '^\s*\+(?!55)\d' and length(regexp_replace(r->>'whatsapp','\D','','g')) between 10 and 15 then regexp_replace(r->>'whatsapp','\D','','g') else public.fox_reminder_number(r->>'whatsapp') end as phone
   from public.fox_state s
   cross join lateral jsonb_array_elements(case when jsonb_typeof(s.payload->'revendedores')='array' then s.payload->'revendedores' else '[]'::jsonb end) r
   cross join lateral jsonb_array_elements(case when jsonb_typeof(r->'recargas')='array' then r->'recargas' else '[]'::jsonb end) x
