@@ -989,7 +989,8 @@ Obs: cliente pagou via Pix`,className:"w-full min-h-[110px] bg-[#171717] border 
    const tp=[temPre(r)?'💳 Pré-pago':'',temAtv(r)?'📅 Por ativo':''].filter(Boolean).join('  ·  ');
    dlg.replaceChildren();
    const top=el('div',{className:'fox-rev-row'});top.append(el('button',{className:'b2',textContent:'← Voltar',onclick:list}));dlg.append(top);
-   dlg.append(el('h2',{textContent:r.nome,style:'margin:10px 0 0;word-break:break-word'}),el('div',{textContent:tp||'Sem servidor',style:'font-size:14px;color:#bbb;margin-bottom:6px'}));
+   const nm=el('div',{style:'margin:14px 0 10px;padding:12px 14px;background:#ff6a00;color:#111;border-radius:14px'});
+   nm.append(el('div',{textContent:'REVENDEDOR',style:'font-size:11px;font-weight:800;letter-spacing:.1em;opacity:.75'}),el('div',{textContent:r.nome,style:'font:900 26px/1.15 system-ui;word-break:break-word;margin-top:2px'}),el('div',{textContent:tp||'Sem servidor',style:'font-size:14px;font-weight:700;margin-top:4px'}));dlg.append(nm);
    const c=el('div');
      const sec=t=>el('div',{textContent:t,style:'font-size:12px;font-weight:800;letter-spacing:.06em;color:#ffb27a;margin:14px 0 6px'});
      const deb=el('div',{style:'border:2px solid '+cor+';border-radius:12px;padding:10px 12px;background:#0003'});
@@ -1018,7 +1019,7 @@ Obs: cliente pagou via Pix`,className:"w-full min-h-[110px] bg-[#171717] border 
      c.append(el('div',{style:'height:8px'}));
      const bar=el('div',{className:'fox-rev-row'});
      bar.append(el('button',{className:'b2',textContent:'📄 Extrato',style:'flex:1',onclick:()=>extrato(r.id,'todos')}),el('button',{className:'b2',textContent:'✏️ Editar',style:'flex:1',onclick:()=>form(r)}),el('button',{className:'bx',textContent:'🗑️',style:'width:50px',title:'Excluir',onclick:()=>{if(confirm('Excluir o revendedor '+r.nome+'?')){save(rows().filter(x=>x.id!==r.id));list()}}}));
-     c.append(bar);dlg.append(c);
+     c.append(bar);dlg.append(c);dlg.scrollTop=0;
   }
   function mesForm(r,rec){
    dlg.replaceChildren();const isNew=!rec;const ult=recs(r).filter(x=>x.tipo==='mensal').sort((a,b)=>String(b.mes).localeCompare(String(a.mes)))[0];
