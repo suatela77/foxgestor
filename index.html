@@ -1019,14 +1019,24 @@ Obs: cliente pagou via Pix`,className:"w-full min-h-[110px] bg-[#171717] border 
   function form(r){
    dlg.replaceChildren();const isNew=!r;const data=r?JSON.parse(JSON.stringify(r)):{id:Date.now()+'_'+Math.random().toString(36).slice(2,7),nome:'',whatsapp:'',obs:'',servidores:[]};
    dlg.append(el('h2',{textContent:isNew?'Novo revendedor':'Editar revendedor'}));
-   const nome=el('input',{placeholder:'Nome do revendedor',value:data.nome});const zap=el('input',{placeholder:'WhatsApp com DDD',inputMode:'tel',value:data.whatsapp});const obs=el('textarea',{placeholder:'Observações (opcional)',rows:2,value:data.obs||''});
+   const nome=el('input',{placeholder:'Nome do revendedor',value:data.nome});const zp=(()=>{const w=String(data.whatsapp||'').trim();let m=w.match(/^\+(\d{1,3})\s*(.*)$/);if(m)return{cc:m[1],n:m[2].replace(/\D/g,'')};const d=w.replace(/\D/g,'');if(d.length>=12&&d.startsWith('55'))return{cc:'55',n:d.slice(2)};return{cc:'55',n:d}})();
+   const fmtN=(cc,d)=>{d=String(d).replace(/\D/g,'');if(cc==='55'){d=d.slice(0,11);if(d.length<=2)return d.length?'('+d:'';if(d.length<=6)return '('+d.slice(0,2)+') '+d.slice(2);if(d.length<=10)return '('+d.slice(0,2)+') '+d.slice(2,6)+'-'+d.slice(6);return '('+d.slice(0,2)+') '+d.slice(2,7)+'-'+d.slice(7)}return d.slice(0,15)};
+   const ccIn=el('input',{value:'+'+zp.cc,inputMode:'tel',maxLength:4,style:'width:84px!important;flex:none;text-align:center;font-weight:800'});
+   ccIn.setAttribute('aria-label','Código do país');
+   const nIn=el('input',{placeholder:'(DDD) 99999-9999',inputMode:'tel',value:fmtN(zp.cc,zp.n),style:'flex:1;width:auto!important'});
+   const ccV=()=>ccIn.value.replace(/\D/g,'').slice(0,3)||'55';
+   ccIn.oninput=()=>{const d=ccIn.value.replace(/\D/g,'').slice(0,3);ccIn.value='+'+d;nIn.value=fmtN(ccV(),nIn.value)};
+   ccIn.onblur=()=>{ccIn.value='+'+ccV()};
+   nIn.oninput=()=>{nIn.value=fmtN(ccV(),nIn.value)};
+   const zapWrap=el('div',{style:'display:flex;gap:8px;align-items:stretch'},ccIn,nIn);
+   const zap={get value(){const d=nIn.value.replace(/\D/g,'');return d?'+'+ccV()+' '+nIn.value.trim():''}};const obs=el('textarea',{placeholder:'Observações (opcional)',rows:2,value:data.obs||''});
    const avChk=el('input',{type:'checkbox',checked:data.avisoAuto!==false});avChk.style.cssText='width:26px!important;height:26px;margin:0';const avBox=el('label',{style:'display:flex;align-items:center;gap:10px;margin:4px 0 12px;font-size:15px;font-weight:700'},avChk,el('span',{textContent:'📲 Enviar avisos automáticos de cobrança no WhatsApp (3 dias antes, no dia e 2 dias depois)'}));
    let tipo=data.tipo==='mensal'?'mensal':'pre';const dia=el('input',{inputMode:'numeric',placeholder:'Ex.: 10',value:data.diaVenc?String(data.diaVenc):''});
    const tb=el('div',{className:'fox-rev-row',style:'margin-bottom:10px'});const tP=el('button',{textContent:'💳 Pré-pago',style:'flex:1'}),tM=el('button',{textContent:'📅 Mensalista',style:'flex:1'});tb.append(tP,tM);
    const diaBox=el('div',{},el('label',{textContent:'Dia do vencimento (todo mês)'}),dia);const srvLabel=el('label');
    function drawTipo(){tP.className=tipo==='pre'?'b1':'b2';tM.className=tipo==='mensal'?'b1':'b2';diaBox.style.display=tipo==='mensal'?'block':'none';srvLabel.textContent=tipo==='mensal'?'Servidores e valor por ativo (por cliente ativo)':'Servidores e valor por crédito';if(typeof drawServers==='function')drawServers()}
    tP.onclick=()=>{tipo='pre';drawTipo()};tM.onclick=()=>{tipo='mensal';drawTipo()};
-   dlg.append(el('label',{textContent:'Tipo de revendedor'}),tb,el('label',{textContent:'Nome *'}),nome,el('label',{textContent:'WhatsApp'}),zap,el('label',{textContent:'Observações'}),obs,avBox,diaBox,srvLabel);
+   dlg.append(el('label',{textContent:'Tipo de revendedor'}),tb,el('label',{textContent:'Nome *'}),nome,el('label',{textContent:'WhatsApp (país + DDD + número)'}),zapWrap,el('label',{textContent:'Observações'}),obs,avBox,diaBox,srvLabel);
    const dl=el('datalist',{id:'fox-rev-servers'});try{for(const l of (api().servers()||[]))dl.append(el('option',{value:l}))}catch{}dlg.append(dl);
    const box=el('div');dlg.append(box);
    function drawServers(){box.replaceChildren();data.servidores.forEach((sv,i)=>{const row=el('div',{className:'fox-rev-row',style:'flex-wrap:wrap;gap:0 8px;border-bottom:1px solid #333;margin-bottom:6px'});const n=el('input',{placeholder:'Servidor',value:sv.servidor,oninput:e=>{sv.servidor=e.target.value}});n.setAttribute('list','fox-rev-servers');n.style.cssText='flex:1 1 100%';const v=el('input',{placeholder:tipo==='mensal'?'R$ por ativo':'R$ por crédito',inputMode:'decimal',value:sv.valor===''||sv.valor==null?'':String(sv.valor).replace('.',','),oninput:e=>{sv.valor=e.target.value}});v.style.cssText='flex:1 1 0;width:auto!important;min-width:0';row.append(n,v,el('button',{className:'bx',textContent:'✕',style:'width:50px;flex:0 0 50px;margin-bottom:10px',onclick:()=>{data.servidores.splice(i,1);drawServers()}}));box.append(row)})}
