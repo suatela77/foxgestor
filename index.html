@@ -968,23 +968,40 @@ Obs: cliente pagou via Pix`,className:"w-full min-h-[110px] bg-[#171717] border 
    for(const r of f){
     const pend=aReceber(r),at=recs(r).some(atrasado),aberto=openId===r.id;
     const cor=pend>0?(at?'#ff8a8a':'#ffd36b'):'#7CFFB2';
-    const row=el('div',{className:'fox-tr',style:G,onclick:()=>{openId=aberto?null:r.id;list()}},
-     el('span',{textContent:(aberto?'▾ ':'▸ ')+emojiR(r)+r.nome}),
-     el('span',{textContent:pend>0?brl(pend):(recs(r).length?'✅ Pago':'—'),style:'text-align:right;color:'+cor}));
+    const ab=recs(r).filter(x=>!x.pago).sort((x,y)=>String(x.vence||'9').localeCompare(String(y.vence||'9')));
+    const tp=[temPre(r)?'💳 Pré-pago':'',temAtv(r)?'📅 Por ativo':''].filter(Boolean).join('  ·  ');
+    const row=el('div',{className:'fox-tr',style:G+';align-items:center;padding-top:12px;padding-bottom:12px;'+(aberto?'background:#3a2410':'')},
+     el('span',{style:'min-width:0'},el('div',{textContent:(aberto?'▾ ':'▸ ')+r.nome,style:'font-weight:800;font-size:17px;word-break:break-word'}),el('div',{textContent:tp||'Sem servidor',style:'font-size:13px;color:#bbb;margin-top:2px'})),
+     el('span',{style:'text-align:right;color:'+cor},el('div',{textContent:pend>0?brl(pend):(recs(r).length?'✅':'—'),style:'font-weight:800;font-size:17px'}),el('div',{textContent:pend>0?(at?'ATRASADO':'deve'):(recs(r).length?'em dia':''),style:'font-size:12px;font-weight:700'})));
+    row.onclick=()=>{openId=aberto?null:r.id;list()};
     tb.append(row);
     if(aberto){
      const c=el('div',{className:'fox-td'});
+     const sec=t=>el('div',{textContent:t,style:'font-size:12px;font-weight:800;letter-spacing:.06em;color:#ffb27a;margin:14px 0 6px'});
+     const deb=el('div',{style:'border:2px solid '+cor+';border-radius:12px;padding:10px 12px;background:#0003'});
+     deb.append(el('div',{textContent:'💰 DÉBITO',style:'font-size:12px;font-weight:800;letter-spacing:.06em;color:'+cor}));
+     deb.append(el('div',{textContent:pend>0?'Deve '+brl(pend):'Nada a receber ✅',style:'font-size:24px;font-weight:900;color:'+cor}));
+     if(pend>0){
+      const atr=recs(r).filter(atrasado).reduce((q,x)=>q+(Number(x.valor)||0),0);
+      if(atr>0)deb.append(el('div',{textContent:'🔴 Atrasado: '+brl(atr),style:'font-weight:800;color:#ff8a8a;font-size:15px'}));
+      for(const x of ab){const late=atrasado(x);const ln=el('div',{style:'display:flex;justify-content:space-between;gap:8px;border-top:1px solid #fff2;padding:7px 0;font-size:15px'});
+       ln.append(el('span',{style:'min-width:0'},el('div',{textContent:tituloRec(x),style:'font-weight:700'}),el('div',{textContent:x.vence?'vence '+fmt(x.vence)+(late?' · atrasado':''):'sem data de vencimento',style:'font-size:13px;color:'+(late?'#ff8a8a':'#bbb')})),el('b',{textContent:brl(x.valor),style:'white-space:nowrap;color:'+(late?'#ff8a8a':'#ffd36b')}));deb.append(ln)}
+     }
+     c.append(deb);
+     c.append(sec('📱 CONTATO'));
      const zap=String(r.whatsapp||'').replace(/\D/g,'');
-     if(zap){const a=el('a',{textContent:'📱 '+r.whatsapp,href:'https://wa.me/'+(zap.length<=11?'55'+zap:zap),target:'_blank',rel:'noopener'});a.style.cssText='color:#7CFFB2;font-weight:700;text-decoration:none;display:block;margin-bottom:6px';c.append(a)}
-     if(temAtv(r))c.append(el('div',{textContent:'Por ativo: vence todo dia '+(r.diaVenc||'—'),style:'font-size:14px;color:#ffb27a;font-weight:700'}));
-     if(r.obs)c.append(el('div',{textContent:r.obs,style:'color:#cfcfcf;font-size:14px;margin:4px 0'}));
-     const sv=el('div',{className:'fox-t',style:'margin:8px 0'});const G2='grid-template-columns:minmax(0,1fr) auto';
-     sv.append(el('div',{className:'fox-th',style:G2},el('span',{textContent:'Servidor'}),el('span',{textContent:'Tipo · valor'})));
-     for(const x of r.servidores||[])sv.append(el('div',{className:'fox-tr',style:G2+';cursor:default;font-size:15px'},el('span',{textContent:x.servidor}),el('span',{textContent:(tipoS(r,x)==='ativo'?'📅 ':'💳 ')+brl(x.valor)+(tipoS(r,x)==='ativo'?' /ativo':' /créd.'),style:'font-size:14px;text-align:right'})));
+     if(zap){const a2=el('a',{textContent:'📱 '+r.whatsapp+' ▸ WhatsApp',href:'https://wa.me/'+(zap.length<=11?'55'+zap:zap),target:'_blank',rel:'noopener'});a2.style.cssText='color:#7CFFB2;font-weight:700;text-decoration:none;display:block';c.append(a2)}else c.append(el('div',{textContent:'Sem WhatsApp cadastrado',style:'color:#999;font-size:14px'}));
+     if(temAtv(r))c.append(el('div',{textContent:'📅 Por ativo: vence todo dia '+(r.diaVenc||'—'),style:'font-size:14px;color:#ffb27a;font-weight:700;margin-top:4px'}));
+     if(r.obs)c.append(el('div',{textContent:'📝 '+r.obs,style:'color:#cfcfcf;font-size:14px;margin-top:4px'}));
+     c.append(sec('🖥️ SERVIDORES'));
+     const sv=el('div',{className:'fox-t'});const G2='grid-template-columns:minmax(0,1fr) 74px 84px';
+     sv.append(el('div',{className:'fox-th',style:G2},el('span',{textContent:'Servidor'}),el('span',{textContent:'Tipo'}),el('span',{textContent:'Valor',style:'text-align:right'})));
+     for(const x of r.servidores||[]){const at2=tipoS(r,x)==='ativo';sv.append(el('div',{className:'fox-tr',style:G2+';cursor:default;font-size:15px'},el('span',{textContent:x.servidor,style:'word-break:break-word'}),el('span',{textContent:at2?'📅 Ativo':'💳 Pré',style:'font-size:13px'}),el('span',{textContent:brl(x.valor),style:'font-size:13px;text-align:right'})))}
      if(!(r.servidores||[]).length)sv.append(el('div',{className:'fox-tr',textContent:'Nenhum servidor cadastrado',style:'cursor:default;color:#999;font-size:14px'}));
      c.append(sv);
-     if(recs(r).length)c.append(el('div',{textContent:'Lançamentos: '+recs(r).length+(pend>0?' · '+(at?'🔴 ':'⏳ ')+'A receber: '+brl(pend):' · ✅ Tudo pago'),style:'font-weight:800;color:'+cor}));
+     c.append(sec('➕ LANÇAR'));
      const b0=el('div',{className:'fox-rev-row'});b0.append(...acoes(r,false));c.append(b0);
+     c.append(el('div',{style:'height:8px'}));
      const bar=el('div',{className:'fox-rev-row'});
      bar.append(el('button',{className:'b2',textContent:'📄 Extrato',style:'flex:1',onclick:()=>extrato(r.id,'todos')}),el('button',{className:'b2',textContent:'✏️ Editar',style:'flex:1',onclick:()=>form(r)}),el('button',{className:'bx',textContent:'🗑️',style:'width:50px',title:'Excluir',onclick:()=>{if(confirm('Excluir o revendedor '+r.nome+'?')){save(rows().filter(x=>x.id!==r.id));list()}}}));
      c.append(bar);tb.append(c)}}
