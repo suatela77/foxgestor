@@ -927,10 +927,10 @@ Obs: cliente pagou via Pix`,className:"w-full min-h-[110px] bg-[#171717] border 
   const temAtv=r=>srvAtv(r).length>0;
   const temPre=r=>srvPre(r).length>0||!temAtv(r);
   const emojiR=r=>(temPre(r)&&temAtv(r))?'💳📅 ':temAtv(r)?'📅 ':'💳 ';
-  const acoes=(r,novo)=>{const a=[];if(temPre(r))a.push(el('button',{className:'b1',textContent:novo?'➕ Nova recarga':'➕ Recarga',style:'flex:1',onclick:()=>recForm(r,null)}));if(temAtv(r))a.push(el('button',{className:temPre(r)?'b2':'b1',textContent:'📅 Fechar mês',style:'flex:1',onclick:()=>mesForm(r,null)}));return a};
+  const acoes=(r,novo)=>{const a=[];if(temPre(r))a.push(el('button',{className:'b1',textContent:novo?'➕ Nova recarga':'➕ Recarga',style:'flex:1',onclick:()=>recForm(r,null)}));if(temAtv(r))a.push(el('button',{className:temPre(r)?'b2':'b1',textContent:'📅 Fechar mês',style:'flex:1',onclick:()=>mesForm(r,null)}));a.push(el('button',{className:'b2',textContent:'➕ Outro débito',style:'flex:1 1 100%',onclick:()=>outroForm(r,null)}));return a};
   const mesFmt=m=>m?String(m).split('-').reverse().join('/'):'';
   const vencDoMes=(m,dia)=>{const [y,mo]=m.split('-').map(Number);const ult=new Date(y,mo,0).getDate();return m+'-'+String(Math.min(Math.max(Number(dia)||10,1),ult)).padStart(2,'0')};
-  const tituloRec=x=>x.tipo==='mensal'?'Mensalidade '+mesFmt(x.mes):fmt(x.data)+' · '+x.servidor;
+  const tituloRec=x=>x.tipo==='mensal'?'Mensalidade '+mesFmt(x.mes):fmt(x.data)+' · '+(x.tipo==='outro'?x.descricao||x.servidor:x.servidor);
   function upd(id,fn){const cur=rows();save(cur.map(x=>x.id===id?fn(JSON.parse(JSON.stringify(x))):x))}
   let q='',openId=null,exId=null;
   function totalOf(r){return (r.servidores||[]).reduce((s,x)=>s+(Number(x.valor)||0),0)}
@@ -1072,6 +1072,34 @@ Obs: cliente pagou via Pix`,className:"w-full min-h-[110px] bg-[#171717] border 
     upd(r.id,x=>{x.recargas=isNew?[...recs(x),nr]:recs(x).map(y=>y.id===nr.id?nr:y);return x});extrato(r.id,'todos')}}),el('button',{className:'b2',textContent:'Cancelar',onclick:()=>isNew?list():extrato(r.id,'todos')}));
    dlg.append(bar);
   }
+  function outroForm(r,rec){
+   dlg.replaceChildren();const isNew=!rec;const d=rec?JSON.parse(JSON.stringify(rec)):{id:Date.now()+'_'+Math.random().toString(36).slice(2,7),tipo:'outro',descricao:'',data:hoje(),valor:0,pago:false,vence:'',pagoEm:hoje()};
+   dlg.append(el('h2',{textContent:(isNew?'Outro débito · ':'Editar débito · ')+r.nome}));
+   dlg.append(el('p',{textContent:'Para cobrar qualquer coisa que não seja recarga nem mensalidade (empréstimo, taxa, equipamento, acerto...).',style:'color:#bbb;font-size:14px;margin:0 0 10px'}));
+   const desc=el('input',{placeholder:'Ex.: Empréstimo, Taxa de ativação, Acerto',value:d.descricao||d.servidor||''});
+   const val=el('input',{inputMode:'decimal',placeholder:'0,00',value:d.valor?String(d.valor).replace('.',','):''});
+   const dt=el('input',{type:'date',value:d.data||hoje()});
+   let pago=d.pago;const st=el('div',{className:'fox-rev-row',style:'margin-bottom:8px'});
+   const bP=el('button',{textContent:'✅ Já pagou',style:'flex:1'}),bF=el('button',{textContent:'⏳ Ainda deve',style:'flex:1'});
+   const vence=el('input',{type:'date',value:d.vence||maisDias(7)});const venceBox=el('div',{},el('label',{textContent:'Pagar até o dia'}),vence);
+   const quick=el('div',{className:'fox-rev-row',style:'margin:-4px 0 10px;flex-wrap:wrap'});for(const [t,n] of [['Hoje',0],['+7 dias',7],['+15 dias',15],['+30 dias',30]])quick.append(el('button',{className:'b2',textContent:t,style:'height:36px;font-size:13px',onclick:()=>{vence.value=maisDias(n)}}));venceBox.append(quick);
+   const pagoEm=el('input',{type:'date',value:d.pagoEm||hoje()});const pagoBox=el('div',{},el('label',{textContent:'Pago em'}),pagoEm);
+   function drawSt(){bP.className=pago?'b1':'b2';bF.className=pago?'b2':'b1';venceBox.style.display=pago?'none':'block';pagoBox.style.display=pago?'block':'none'}
+   bP.onclick=()=>{pago=true;drawSt()};bF.onclick=()=>{pago=false;drawSt()};st.append(bP,bF);
+   dlg.append(el('label',{textContent:'O que é? *'}),desc,el('label',{textContent:'Valor (R$) *'}),val,el('label',{textContent:'Data do lançamento'}),dt,el('label',{textContent:'Situação'}),st,venceBox,pagoBox);
+   drawSt();
+   const err=el('p',{style:'color:#ff9b9b;font-weight:700;margin:0 0 8px'});dlg.append(err);
+   const volta=()=>isNew?list():extrato(r.id,'todos');
+   const bar=el('div',{className:'fox-rev-row'});
+   bar.append(el('button',{className:'b1',textContent:'Salvar',style:'flex:1',onclick:()=>{
+    const t=desc.value.trim();if(!t){err.textContent='Escreva o que é este débito.';return}
+    const v=num(val.value);if(!Number.isFinite(v)||v<=0){err.textContent='Informe um valor válido.';return}
+    if(!dt.value){err.textContent='Informe a data.';return}
+    if(!pago&&!vence.value){err.textContent='Informe até que dia ele vai pagar.';return}
+    const nr={id:d.id,tipo:'outro',descricao:t,servidor:t,data:dt.value,valor:v,pago,vence:pago?'':vence.value,pagoEm:pago?(pagoEm.value||hoje()):''};
+    upd(r.id,x=>{x.recargas=isNew?[...recs(x),nr]:recs(x).map(y=>y.id===nr.id?nr:y);return x});extrato(r.id,'todos')}}),el('button',{className:'b2',textContent:'Cancelar',onclick:volta}));
+   dlg.append(bar);
+  }
   function extrato(id,filtro){
    const r=rows().find(x=>x.id===id);if(!r){list();return}
    dlg.replaceChildren();dlg.append(el('h2',{textContent:'📄 Extrato · '+r.nome}));
@@ -1090,7 +1118,7 @@ Obs: cliente pagou via Pix`,className:"w-full min-h-[110px] bg-[#171717] border 
     const dtc=x.tipo==='mensal'?mesFmt(x.mes):fmt(x.data).slice(0,5);
     tb.append(el('div',{className:'fox-tr',style:G+';border-left:4px solid '+cor,onclick:()=>{exId=aberto?null:x.id;extrato(id,filtro)}},
      el('span',{textContent:dtc,style:'font-size:14px'}),
-     el('span',{style:'font-size:15px'},el('span',{textContent:(x.tipo==='mensal'?'Mensalidade':x.servidor),style:'display:block'}),el('span',{textContent:(x.tipo==='mensal'?'':x.qtd+' créd. · ')+(x.pago?'✅ Pago':(atrasado(x)?'🔴 Venceu ':'⏳ Até ')+fmt(x.vence).slice(0,5)),style:'display:block;font-size:13px;color:'+cor})),
+     el('span',{style:'font-size:15px'},el('span',{textContent:(x.tipo==='mensal'?'Mensalidade':x.tipo==='outro'?'📝 '+(x.descricao||x.servidor):x.servidor),style:'display:block'}),el('span',{textContent:(x.tipo==='mensal'||x.tipo==='outro'?'':x.qtd+' créd. · ')+(x.pago?'✅ Pago':(atrasado(x)?'🔴 Venceu ':'⏳ Até ')+fmt(x.vence).slice(0,5)),style:'display:block;font-size:13px;color:'+cor})),
      el('span',{textContent:brl(x.valor),style:'text-align:right;color:'+cor})));
     if(aberto){
      const c=el('div',{className:'fox-td'});
@@ -1098,8 +1126,8 @@ Obs: cliente pagou via Pix`,className:"w-full min-h-[110px] bg-[#171717] border 
      c.append(el('div',{textContent:'Data: '+fmt(x.data)+(x.pago?' · Pago'+(x.pagoEm?' em '+fmt(x.pagoEm):''):' · Fiado até '+fmt(x.vence)),style:'font-size:14px;color:#bbb;margin-bottom:4px'}));
     const bar=el('div',{className:'fox-rev-row',style:'flex-wrap:wrap'});
     if(!x.pago){bar.append(el('button',{className:'b1',textContent:'✅ Marcar como pago',style:'flex:1 1 100%',onclick:()=>{upd(id,y=>{y.recargas=recs(y).map(z=>z.id===x.id?{...z,pago:true,pagoEm:hoje(),vence:''}:z);return y});extrato(id,filtro)}}));
-     const zap=String(r.whatsapp||'').replace(/\D/g,'');if(zap){const msg=x.tipo==='mensal'?('Olá '+r.nome+'! Fechamento da mensalidade de '+mesFmt(x.mes)+':\n'+(x.itens||[]).map(it=>'• '+it.servidor+': '+it.ativos+' ativos × '+brl(it.valor)+' = '+brl(it.ativos*it.valor)).join('\n')+'\n\nTotal: '+brl(x.valor)+'\nVencimento: '+fmt(x.vence)+'\nObrigado!'):('Olá '+r.nome+'! Lembrete: recarga de '+x.servidor+' ('+x.qtd+(x.qtd===1?' crédito':' créditos')+') no valor de '+brl(x.valor)+', combinada para pagamento até '+fmt(x.vence)+'. Obrigado!');bar.append(el('a',{textContent:x.tipo==='mensal'?'📱 Enviar aviso no WhatsApp':'📱 Cobrar no WhatsApp',href:'https://wa.me/'+(zap.length<=11?'55'+zap:zap)+'?text='+encodeURIComponent(msg),target:'_blank',rel:'noopener',style:'flex:1 1 100%;text-align:center;background:#1f6f43;color:#fff;border-radius:10px;padding:12px;font-weight:700;text-decoration:none'}))}}
-    bar.append(el('button',{className:'b2',textContent:'✏️ Editar',style:'flex:1',onclick:()=>x.tipo==='mensal'?mesForm(r,x):recForm(r,x)}),el('button',{className:'bx',textContent:'🗑️',style:'width:50px',onclick:()=>{if(confirm('Excluir '+(x.tipo==='mensal'?'a cobrança de '+mesFmt(x.mes):'esta recarga')+' de '+brl(x.valor)+'?')){upd(id,y=>{y.recargas=recs(y).filter(z=>z.id!==x.id);return y});extrato(id,filtro)}}}));
+     const zap=String(r.whatsapp||'').replace(/\D/g,'');if(zap){const msg=x.tipo==='mensal'?('Olá '+r.nome+'! Fechamento da mensalidade de '+mesFmt(x.mes)+':\n'+(x.itens||[]).map(it=>'• '+it.servidor+': '+it.ativos+' ativos × '+brl(it.valor)+' = '+brl(it.ativos*it.valor)).join('\n')+'\n\nTotal: '+brl(x.valor)+'\nVencimento: '+fmt(x.vence)+'\nObrigado!'):x.tipo==='outro'?('Olá '+r.nome+'! Lembrete: '+(x.descricao||x.servidor)+', no valor de '+brl(x.valor)+', combinado para pagamento até '+fmt(x.vence)+'. Obrigado!'):('Olá '+r.nome+'! Lembrete: recarga de '+x.servidor+' ('+x.qtd+(x.qtd===1?' crédito':' créditos')+') no valor de '+brl(x.valor)+', combinada para pagamento até '+fmt(x.vence)+'. Obrigado!');bar.append(el('a',{textContent:x.tipo==='mensal'?'📱 Enviar aviso no WhatsApp':'📱 Cobrar no WhatsApp',href:'https://wa.me/'+(zap.length<=11?'55'+zap:zap)+'?text='+encodeURIComponent(msg),target:'_blank',rel:'noopener',style:'flex:1 1 100%;text-align:center;background:#1f6f43;color:#fff;border-radius:10px;padding:12px;font-weight:700;text-decoration:none'}))}}
+    bar.append(el('button',{className:'b2',textContent:'✏️ Editar',style:'flex:1',onclick:()=>x.tipo==='mensal'?mesForm(r,x):x.tipo==='outro'?outroForm(r,x):recForm(r,x)}),el('button',{className:'bx',textContent:'🗑️',style:'width:50px',onclick:()=>{if(confirm('Excluir '+(x.tipo==='mensal'?'a cobrança de '+mesFmt(x.mes):(x.tipo==='outro'?'este lançamento':'esta recarga'))+' de '+brl(x.valor)+'?')){upd(id,y=>{y.recargas=recs(y).filter(z=>z.id!==x.id);return y});extrato(id,filtro)}}}));
     c.append(bar);tb.append(c)}}
    if(lst.length)dlg.append(tb);
   }
