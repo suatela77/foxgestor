@@ -5,6 +5,7 @@ language sql stable security definer set search_path = '' as $f$
 with rec as (
   select r, x,
     case when (x->>'vence') ~ '^\d{4}-\d{2}-\d{2}$' then (x->>'vence')::date end as due,
+    case when (x->>'valor') ~ '^[0-9]+(\.[0-9]+)?$' then (x->>'valor')::numeric end - coalesce((select sum((p->>'valor')::numeric) from jsonb_array_elements(case when jsonb_typeof(x->'parc')='array' then x->'parc' else '[]'::jsonb end) p where (p->>'valor') ~ '^[0-9]+(\.[0-9]+)?$'),0) as rest,
     case when (r->>'whatsapp') ~ '^\s*\+(?!55)\d' and length(regexp_replace(r->>'whatsapp','\D','','g')) between 10 and 15 then regexp_replace(r->>'whatsapp','\D','','g') else public.fox_reminder_number(r->>'whatsapp') end as phone
   from public.fox_state s
   cross join lateral jsonb_array_elements(case when jsonb_typeof(s.payload->'revendedores')='array' then s.payload->'revendedores' else '[]'::jsonb end) r
@@ -15,7 +16,7 @@ with rec as (
     and coalesce(x->>'pago','false')<>'true'
     and (x->>'valor') ~ '^[0-9]+(\.[0-9]+)?$'
 ), pend as (
-  select *, due-p_day as delta from rec where due is not null and phone is not null
+  select *, due-p_day as delta from rec where due is not null and phone is not null and rest>0
 ), sel as (
   select *, case when delta in (3,0,-2) then delta end as off from pend
 )
@@ -32,7 +33,7 @@ select
     else 'Recarga de *'||left(coalesce(x->>'servidor','servidor'),60)||'*'||
       case when (x->>'qtd') ~ '^[0-9]+$' then ' ('||(x->>'qtd')||case when (x->>'qtd')='1' then ' crédito)' else ' créditos)' end else '' end||E'.\n'
   end||
-  '💰 Valor: *R$ '||replace(to_char(round((x->>'valor')::numeric,2),'FM9999999990.00'),'.',',')||'*'||E'\n'||
+  '💰 '||case when rest<(x->>'valor')::numeric then 'Falta pagar: *R$ ' else 'Valor: *R$ ' end||replace(to_char(round(rest,2),'FM9999999990.00'),'.',',')||'*'||E'\n'||
   case off
     when 3 then '⏳ Vence em *3 dias* ('||to_char(due,'DD/MM')||E').'
     when 0 then '⏳ Vence *hoje* ('||to_char(due,'DD/MM')||E').'
