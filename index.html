@@ -1460,6 +1460,68 @@ Obs: cliente pagou via Pix`,className:"w-full min-h-[110px] bg-[#171717] border 
   new MutationObserver(agenda).observe(document.body,{childList:true,subtree:true});agenda();
   setInterval(()=>{try{decorar()}catch(e){}},2000);
  }
+ function setupRanking(){
+  const norm=t=>String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim();
+  const brl=n=>'R$ '+(Number(n)||0).toFixed(2).replace('.',',');
+  const el=(tag,props,...kids)=>{const e=document.createElement(tag);if(props)Object.assign(e,props);for(const k of kids)e.append(k);return e};
+  const open=el('button',{textContent:'🏆 Ranking e histórico'});open.style.cssText='display:block;margin:12px auto;padding:12px 20px;background:#7CFFB2;color:#111;border:0;border-radius:12px;font:700 16px system-ui';
+  document.body.insertBefore(open,document.getElementById('root'));
+  const dlg=el('dialog',{id:'fox-rk-dialog'});dlg.style.cssText='width:min(480px,calc(100vw - 20px));max-height:90vh;overflow:auto;box-sizing:border-box;padding:16px;background:#171717;color:#fff;border:2px solid #7CFFB2;border-radius:18px;font:16px/1.4 system-ui';document.body.appendChild(dlg);
+  const st=el('style',{textContent:'#fox-rk-dialog::backdrop{background:#000a}#fox-rk-dialog button{font:700 15px system-ui;border:0;border-radius:10px;padding:0 14px;height:42px;cursor:pointer;background:#2b2b2b;color:#fff}#fox-rk-dialog button.on{background:#7CFFB2;color:#111}#fox-rk-dialog select,#fox-rk-dialog input{width:100%;box-sizing:border-box;background:#fff;color:#111;border:2px solid #7CFFB2;border-radius:10px;padding:9px 10px;font:600 16px system-ui;margin:6px 0}'});document.head.appendChild(st);
+  const J=(k,d)=>{try{const v=window.foxStorage&&window.foxStorage.getItem(k);const o=v?JSON.parse(v):d;return Array.isArray(o)?o:d}catch{return d}};
+  const rev=()=>{try{return (window.foxRevAPI&&window.foxRevAPI.get())||[]}catch{return[]}};
+  const hojeM=()=>new Date().toLocaleDateString('en-CA').slice(0,7);
+  const addM=(m,d)=>{const [y,mo]=m.split('-').map(Number);const x=new Date(y,mo-1+d,1,12);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')};
+  let tab='ren',per='tudo',mesEsp=hojeM();
+  const faixa=()=>{const h=hojeM();if(per==='mes')return [h,h];if(per==='3m')return [addM(h,-2),h];if(per==='12m')return [addM(h,-11),h];if(per==='esp')return [mesEsp,mesEsp];return ['0000-00','9999-99']};
+  const noPer=m=>{const [a,b]=faixa();return m>=a&&m<=b};
+  const mOf=x=>String(x.data||'').slice(0,7);
+  // renovações: lista de {m,srv,cli,valor}
+  function renovs(){const cls=J('fox_clientes',[]);const byId={};cls.forEach(c=>{byId[String(c.id)]=c});
+   return J('fox_receitas',[]).filter(x=>x&&x.tipo==='renovacao').map(x=>{const c=byId[String(x.clienteId)];let srv=c&&c.servico||'';if(!srv){const o=String(x.origem||'');const i=o.lastIndexOf(' - ');srv=i>=0?o.slice(i+3):'(sem serviço)'}
+    return {m:mOf(x),srv:srv.trim()||'(sem serviço)',cli:String(x.clienteNome||(c&&c.nome)||'(sem nome)').trim(),valor:Number(x.valor)||0}})}
+  function compras(){const out=[];for(const r of rev())for(const x of r.recargas||[]){if(x.tipo==='outro')continue;out.push({m:x.tipo==='mensal'?String(x.mes||''):mOf(x),rev:r.nome,valor:Number(x.valor)||0,qtd:Number(x.qtd)||0,mensal:x.tipo==='mensal'})}return out}
+  function agrup(lista,key,extra){const m=new Map();for(const x of lista){const k=norm(key(x));if(!m.has(k))m.set(k,{nome:key(x),n:0,v:0,q:0});const o=m.get(k);o.n++;o.v+=x.valor;o.q+=x.qtd||0}return m}
+  function bloco(titulo,itens,fmt,vazio){
+   const box=el('div',{style:'border:1px solid #3a3a3a;border-radius:12px;padding:10px 12px;margin:10px 0;background:#1c1c1c'});box.append(el('div',{textContent:titulo,style:'font-weight:800;margin-bottom:6px;color:#ffd0a8'}));
+   if(!itens.length){box.append(el('div',{textContent:vazio||'Nada neste período.',style:'color:#bbb;font-size:14px'}));return box}
+   const max=Math.max(1,...itens.map(i=>i.main));const medal=['🥇','🥈','🥉'];
+   itens.forEach((o,i)=>{const row=el('div',{style:'margin:8px 0'});
+    row.append(el('div',{style:'display:flex;justify-content:space-between;gap:8px;font-weight:700'},el('span',{textContent:(medal[i]||(i+1)+'º')+' '+o.nome,style:'word-break:break-word'}),el('span',{textContent:fmt(o),style:'text-align:right;font-size:13px;white-space:nowrap;color:#cfe'})));
+    row.append(el('div',{style:'height:8px;background:#333;border-radius:4px;margin-top:3px;overflow:hidden'},el('div',{style:'height:100%;width:'+Math.max(2,Math.round(o.main/max*100))+'%;background:'+(i===0?'#7CFFB2':'#ff8a3d')})));box.append(row)});return box}
+  function filtros(){const w=el('div');
+   const s=el('select',{onchange:e=>{per=e.target.value;draw()}});[['tudo','Todo o histórico'],['mes','Este mês'],['3m','Últimos 3 meses'],['12m','Últimos 12 meses'],['esp','Escolher um mês']].forEach(([v,t])=>s.append(el('option',{value:v,textContent:t,selected:per===v})));w.append(el('label',{textContent:'Período',style:'font-size:13px;color:#ffd0a8;font-weight:700'}),s);
+   if(per==='esp')w.append(el('input',{type:'month',value:mesEsp,onchange:e=>{if(e.target.value){mesEsp=e.target.value;draw()}}}));return w}
+  function tabRen(c){
+   const R=renovs().filter(x=>noPer(x.m));c.append(el('div',{textContent:R.length+' renovações · '+brl(R.reduce((a,x)=>a+x.valor,0)),style:'font-weight:800;color:#7CFFB2;margin:6px 0'}));
+   const g=agrup(R,x=>x.srv);for(const l of J('fox_listas',[])){const k=norm(l.nome);if(k&&!g.has(k))g.set(k,{nome:l.nome,n:0,v:0,q:0})}
+   const L=[...g.values()].map(o=>({...o,main:o.n})).sort((a,b)=>b.n-a.n||b.v-a.v);
+   c.append(bloco('🔄 Servidores — do que mais renovou ao que menos',L,o=>o.n+' renov. · '+brl(o.v),'Nenhuma renovação neste período.'));
+   const gc=agrup(R,x=>x.cli);const C=[...gc.values()].map(o=>({...o,main:o.n})).sort((a,b)=>b.n-a.n||b.v-a.v);
+   c.append(bloco('👑 Clientes que mais renovaram (top 10)',C.slice(0,10),o=>o.n+'x · '+brl(o.v)));
+   if(C.length>10)c.append(bloco('🔻 Clientes que menos renovaram',C.slice(-5).reverse().sort((a,b)=>a.n-b.n),o=>o.n+'x · '+brl(o.v)));
+   const tot=J('fox_clientes',[]).length;if(tot&&C.length<tot)c.append(el('p',{textContent:'🕳️ '+(tot-C.length)+' cliente(s) sem nenhuma renovação neste período.',style:'color:#bbb;font-size:14px'}))}
+  function tabRev(c){
+   const P=compras().filter(x=>noPer(x.m));c.append(el('div',{textContent:P.length+' compras · '+brl(P.reduce((a,x)=>a+x.valor,0)),style:'font-weight:800;color:#7CFFB2;margin:6px 0'}));
+   const g=agrup(P,x=>x.rev);for(const r of rev()){const k=norm(r.nome);if(!g.has(k))g.set(k,{nome:r.nome,n:0,v:0,q:0})}
+   const L=[...g.values()].map(o=>({...o,main:o.v})).sort((a,b)=>b.v-a.v||b.n-a.n);
+   c.append(bloco('🤝 Revendedores — quem mais comprou ao que menos',L,o=>brl(o.v)+' · '+o.n+' compra'+(o.n===1?'':'s')+(o.q?' · '+o.q+' créd.':''),'Nenhum revendedor cadastrado.'));
+   const Q=[...g.values()].filter(o=>o.q>0).map(o=>({...o,main:o.q})).sort((a,b)=>b.q-a.q);
+   if(Q.length)c.append(bloco('💳 Mais créditos comprados',Q,o=>o.q+' créditos'))}
+  function tabHist(c){
+   const R=renovs(),P=compras(),ms=new Set([...R.map(x=>x.m),...P.map(x=>x.m)].filter(Boolean));const meses=[...ms].sort().reverse();
+   c.append(el('p',{textContent:'Resumo de cada mês, guardado para consulta. Para ver o ranking completo de um mês, escolha “Escolher um mês” nas outras abas.',style:'color:#bbb;font-size:13px'}));
+   if(!meses.length){c.append(el('p',{textContent:'Ainda não há movimento registrado.',style:'color:#bbb'}));return}
+   for(const m of meses){const r=R.filter(x=>x.m===m),p=P.filter(x=>x.m===m);const top=g=>[...g.values()].sort((a,b)=>b.n-a.n||b.v-a.v)[0];
+    const ts=top(agrup(r,x=>x.srv));const tr=[...agrup(p,x=>x.rev).values()].sort((a,b)=>b.v-a.v)[0];
+    const bx=el('div',{style:'border:1px solid #3a3a3a;border-radius:12px;padding:8px 12px;margin:8px 0;background:#1c1c1c;font-size:14px'});
+    bx.append(el('div',{textContent:m.split('-').reverse().join('/'),style:'font-weight:900;color:#ffd0a8'}),el('div',{textContent:'🔄 '+r.length+' renovações · '+brl(r.reduce((a,x)=>a+x.valor,0))+(ts?' · mais: '+ts.nome+' ('+ts.n+')':'')}),el('div',{textContent:'🤝 '+p.length+' compras de revendedores · '+brl(p.reduce((a,x)=>a+x.valor,0))+(tr?' · maior: '+tr.nome+' ('+brl(tr.v)+')':'')}));c.append(bx)}}
+  function draw(){dlg.replaceChildren();dlg.append(el('h2',{textContent:'🏆 Ranking e histórico',style:'margin:0 0 10px'}));
+   const bar=el('div',{style:'display:flex;gap:6px;flex-wrap:wrap'});[['ren','🔄 Renovações'],['rev','🤝 Revendedores'],['his','📅 Histórico']].forEach(([k,t])=>bar.append(el('button',{textContent:t,className:tab===k?'on':'',style:'flex:1 1 30%',onclick:()=>{tab=k;draw()}})));dlg.append(bar);
+   if(tab!=='his')dlg.append(filtros());const c=el('div');dlg.append(c);(tab==='ren'?tabRen:tab==='rev'?tabRev:tabHist)(c);
+   dlg.append(el('button',{textContent:'Fechar',style:'width:100%;margin-top:12px',onclick:()=>dlg.close()}))}
+  open.onclick=()=>{draw();dlg.showModal()};
+ }
  function setupWhatsApp(){
   const open=document.createElement('button');open.textContent='WhatsApp';open.style.cssText='display:block;margin:12px auto;padding:12px 20px;background:#00d879;color:#111;border:0;border-radius:12px;font:700 16px system-ui';document.body.insertBefore(open,document.getElementById('root'));
   const dialog=document.createElement('dialog');dialog.id='fox-whatsapp-dialog';dialog.style.cssText='width:min(440px,calc(100vw - 24px));max-height:85vh;overflow:auto;box-sizing:border-box;padding:20px;background:#171717;color:white;border:2px solid #00d879;border-radius:18px;font:15px system-ui';
@@ -1748,7 +1810,7 @@ Obs: cliente pagou via Pix`,className:"w-full min-h-[110px] bg-[#171717] border 
   
   setupWhatsApp();
   setupRevendedores();
-  setupCompras();
+  setupCompras();setupRanking();
   setupCredits();
   if(account.role==='master')setupTrialAdmin();
   else {
