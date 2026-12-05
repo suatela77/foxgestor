@@ -938,6 +938,17 @@ Obs: cliente pagou via Pix`,className:"w-full min-h-[110px] bg-[#171717] border 
   function upd(id,fn){const cur=rows();save(cur.map(x=>x.id===id?fn(JSON.parse(JSON.stringify(x))):x))}
   let q='',openId=null,exId=null;
   function totalOf(r){return (r.servidores||[]).reduce((s,x)=>s+(Number(x.valor)||0),0)}
+  const custoSrv=(r,nome)=>{const sv=(r.servidores||[]).find(z=>norm(z.servidor)===norm(nome));return Number(sv&&sv.custo)||0};
+  // lucro de um lançamento: {l:lucro, ok:false se não deu para calcular o custo}
+  function lucroX(r,x){
+   if(x.tipo==='outro')return {l:0,ok:true,skip:true};
+   const v=Number(x.valor)||0;
+   if(x.tipo==='mensal'){let cu=0,ok=true;for(const i of x.itens||[]){const c=i.custo!=null?Number(i.custo):custoSrv(r,i.servidor);if(!(c>0))ok=false;cu+=(Number(i.ativos)||0)*(c||0)}return {l:v-cu,ok}}
+   const c=x.custo!=null?Number(x.custo):(Number(x.qtd)||0)*custoSrv(r,x.servidor);
+   return {l:v-(c||0),ok:c>0}}
+  function lucroDe(r,mes){let tot=0,rec=0,semCusto=0;for(const x of recs(r)){if(mes){const k=x.tipo==='mensal'?(x.mes||''):String(x.data||'').slice(0,7);if(k!==mes)continue}
+   const o=lucroX(r,x);if(o.skip)continue;if(!o.ok){semCusto++;continue}tot+=o.l;const v=Number(x.valor)||0;rec+=v>0?o.l*Math.min(1,recebido(x)/v):0}
+   return {tot,rec,semCusto}}
   function grafico(rs,titulo){
    const meses=[];const d0=new Date(hoje()+'T12:00:00');for(let i=5;i>=0;i--){const d=new Date(d0.getFullYear(),d0.getMonth()-i,1,12);meses.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'))}
    const dados=meses.map(m=>({m,p:0,f:0}));
@@ -965,6 +976,10 @@ Obs: cliente pagou via Pix`,className:"w-full min-h-[110px] bg-[#171717] border 
    dlg.append(el('p',{textContent:f.length+(f.length===1?' revendedor':' revendedores'),style:'font-weight:800;color:#ffd0a8;margin:4px 0 0'}));
    const fiado=all.reduce((a,r)=>a+aReceber(r),0),atr=all.reduce((a,r)=>a+recs(r).filter(atrasado).reduce((s,x)=>s+resta(x),0),0);
    if(fiado>0)dlg.append(el('p',{textContent:'⏳ A receber (fiado): '+brl(fiado)+(atr>0?' · 🔴 Atrasado: '+brl(atr):''),style:'font-weight:800;color:'+(atr>0?'#ff8a8a':'#ffd36b')+';margin:2px 0 6px'}));
+   {const m0=hoje().slice(0,7);let T=0,R=0,M=0,S=0;for(const r of all){const a=lucroDe(r),b=lucroDe(r,m0);T+=a.tot;R+=a.rec;M+=b.tot;S+=a.semCusto}
+    if(T||R||S){const bx=el('div',{style:'margin:8px 0;padding:10px 12px;border:2px solid #7CFFB2;border-radius:12px;background:#0003'});
+     bx.append(el('div',{textContent:'📈 MEU LUCRO COM REVENDEDORES',style:'font-size:12px;font-weight:800;letter-spacing:.06em;color:#7CFFB2'}),el('div',{textContent:'Total: '+brl(T),style:'font-size:24px;font-weight:900;color:#7CFFB2'}),el('div',{textContent:'Já recebido: '+brl(R)+' · Neste mês: '+brl(M),style:'font-size:14px;font-weight:700;color:#cfe'}));
+     if(S)bx.append(el('div',{textContent:'⚠️ '+S+' lançamento(s) sem o valor que você paga ficaram de fora. Preencha em Editar → "R$ que eu pago".',style:'font-size:12px;color:#ffd36b;margin-top:4px'}));dlg.append(bx)}}
    if(all.length)dlg.append(grafico(all,'📊 Recargas por mês — todos os revendedores'));
    if(!all.length)dlg.append(el('p',{textContent:'Nenhum revendedor cadastrado ainda. Toque em "+ Novo revendedor".',style:'color:#bbb'}));
    const tb=el('div',{className:'fox-t'});const G='grid-template-columns:minmax(0,1fr) 96px';
@@ -975,7 +990,7 @@ Obs: cliente pagou via Pix`,className:"w-full min-h-[110px] bg-[#171717] border 
     const ab=recs(r).filter(x=>!x.pago).sort((x,y)=>String(x.vence||'9').localeCompare(String(y.vence||'9')));
     const tp=[temPre(r)?'💳 Pré-pago':'',temAtv(r)?'📅 Por ativo':''].filter(Boolean).join('  ·  ');
     const row=el('div',{className:'fox-tr',style:G+';align-items:center;padding-top:12px;padding-bottom:12px;'+''},
-     el('span',{style:'min-width:0'},el('div',{textContent:'▸ '+r.nome,style:'font-weight:800;font-size:17px;word-break:break-word'}),el('div',{textContent:tp||'Sem servidor',style:'font-size:13px;color:#bbb;margin-top:2px'})),
+     el('span',{style:'min-width:0'},el('div',{textContent:'▸ '+r.nome,style:'font-weight:800;font-size:17px;word-break:break-word'}),el('div',{textContent:tp||'Sem servidor',style:'font-size:13px;color:#bbb;margin-top:2px'}),...(()=>{const lu=lucroDe(r);return lu.tot||lu.rec?[el('div',{textContent:'📈 lucro '+brl(lu.tot),style:'font-size:13px;color:#7CFFB2;font-weight:700;margin-top:2px'})]:[]})()),
      el('span',{style:'text-align:right;color:'+cor},el('div',{textContent:pend>0?brl(pend):(recs(r).length?'✅':'—'),style:'font-weight:800;font-size:17px'}),el('div',{textContent:pend>0?(at?'ATRASADO':'deve'):(recs(r).length?'em dia':''),style:'font-size:12px;font-weight:700'})));
     row.onclick=()=>detalhe(r.id);
     tb.append(row);
@@ -1004,6 +1019,11 @@ Obs: cliente pagou via Pix`,className:"w-full min-h-[110px] bg-[#171717] border 
        ln.append(el('span',{style:'min-width:0'},el('div',{textContent:tituloRec(x),style:'font-weight:700'}),el('div',{textContent:(parcs(x)>0?'total '+brl(x.valor)+' · pago '+brl(parcs(x))+' · ':'')+(x.vence?'vence '+fmt(x.vence)+(late?' · atrasado':''):'sem data de vencimento'),style:'font-size:13px;color:'+(late?'#ff8a8a':'#bbb')})),el('span',{style:'text-align:right;white-space:nowrap'},el('b',{textContent:brl(resta(x)),style:'display:block;color:'+(late?'#ff8a8a':'#ffd36b')}),el('span',{textContent:'💵 quitar ▸',style:'font-size:12px;color:#7CFFB2;font-weight:800'})));deb.append(ln)}
      }
      c.append(deb);
+     {const lu=lucroDe(r),m0=hoje().slice(0,7),lm=lucroDe(r,m0);const lb=el('div',{style:'border:2px solid #7CFFB2;border-radius:12px;padding:10px 12px;background:#0003;margin-top:10px'});
+      lb.append(el('div',{textContent:'📈 MEU LUCRO COM ELE',style:'font-size:12px;font-weight:800;letter-spacing:.06em;color:#7CFFB2'}),el('div',{textContent:(lu.tot||lu.rec)?brl(lu.tot):'Sem dados de custo',style:'font-size:24px;font-weight:900;color:#7CFFB2'}));
+      if(lu.tot||lu.rec)lb.append(el('div',{textContent:'Já recebido: '+brl(lu.rec)+' · Neste mês: '+brl(lm.tot),style:'font-size:14px;font-weight:700;color:#cfe'}));
+      if(lu.semCusto||!(lu.tot||lu.rec))lb.append(el('div',{textContent:'⚠️ '+(lu.semCusto?lu.semCusto+' lançamento(s) ficaram de fora':'Preencha')+' — informe o "R$ que eu pago" em Editar para calcular o lucro.',style:'font-size:12px;color:#ffd36b;margin-top:4px'}));
+      c.append(lb)}
      c.append(sec('📱 CONTATO'));
      const zap=String(r.whatsapp||'').replace(/\D/g,'');
      if(zap){const a2=el('a',{textContent:'📱 '+r.whatsapp+' ▸ WhatsApp',href:'https://wa.me/'+(zap.length<=11?'55'+zap:zap),target:'_blank',rel:'noopener'});a2.style.cssText='color:#7CFFB2;font-weight:700;text-decoration:none;display:block';c.append(a2)}else c.append(el('div',{textContent:'Sem WhatsApp cadastrado',style:'color:#999;font-size:14px'}));
@@ -1046,7 +1066,7 @@ Obs: cliente pagou via Pix`,className:"w-full min-h-[110px] bg-[#171717] border 
    const bar=el('div',{className:'fox-rev-row'});
    bar.append(el('button',{className:'b1',textContent:'Salvar',style:'flex:1',onclick:()=>{
     if(!mes.value){err.textContent='Escolha o mês.';return}
-    const itens=inputs.map(({s,inp})=>({servidor:s.servidor,ativos:Number(inp.value.replace(/\D/g,''))||0,valor:Number(s.valor)||0})).filter(i=>i.ativos>0);
+    const itens=inputs.map(({s,inp})=>({servidor:s.servidor,ativos:Number(inp.value.replace(/\D/g,''))||0,valor:Number(s.valor)||0,...(Number(s.custo)>0?{custo:Number(s.custo)}:{})})).filter(i=>i.ativos>0);
     if(!itens.length){err.textContent='Informe a quantidade de ativos em pelo menos um servidor.';return}
     if(!pago&&!vence.value){err.textContent='Informe até que dia ele vai pagar.';return}
     const total=itens.reduce((a,i)=>a+i.ativos*i.valor,0);
@@ -1083,7 +1103,7 @@ Obs: cliente pagou via Pix`,className:"w-full min-h-[110px] bg-[#171717] border 
     const v=num(val.value);if(!Number.isFinite(v)||v<0){err.textContent='Informe um valor válido.';return}
     if(!dt.value){err.textContent='Informe a data da recarga.';return}
     if(!pago&&!vence.value){err.textContent='Informe até que dia ele vai pagar.';return}
-    const nr={id:d.id,data:dt.value,servidor:s,qtd:q2,valor:v,pago,vence:pago?'':vence.value,pagoEm:pago?(pagoEm.value||hoje()):''};
+    const nr={id:d.id,data:dt.value,servidor:s,qtd:q2,valor:v,pago,vence:pago?'':vence.value,pagoEm:pago?(pagoEm.value||hoje()):''};{const cu=custoSrv(r,s);if(cu>0)nr.custo=Math.round(q2*cu*100)/100;else if(d.custo!=null)nr.custo=d.custo}
     if(d.parc)nr.parc=d.parc;upd(r.id,x=>{x.recargas=isNew?[...recs(x),nr]:recs(x).map(y=>y.id===nr.id?nr:y);return x});(isNew?detalhe(r.id):extrato(r.id,'todos'))}}),el('button',{className:'b2',textContent:'Cancelar',onclick:()=>isNew?detalhe(r.id):extrato(r.id,'todos')}));
    dlg.append(bar);
   }
