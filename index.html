@@ -940,18 +940,18 @@ Obs: cliente pagou via Pix`,className:"w-full min-h-[110px] bg-[#171717] border 
   function totalOf(r){return (r.servidores||[]).reduce((s,x)=>s+(Number(x.valor)||0),0)}
   const custoSrv=(r,nome)=>{const sv=(r.servidores||[]).find(z=>norm(z.servidor)===norm(nome));return Number(sv&&sv.custo)||0};
   // lucro de um lançamento: {l:lucro, ok:false se não deu para calcular o custo}
-  function lucroX(r,x){
+  function lucroX(r,x,srv){
    if(x.tipo==='outro')return {l:0,ok:true,skip:true};
    const v=Number(x.valor)||0;
-   if(x.tipo==='mensal'){let cu=0,ok=true;for(const i of x.itens||[]){const c=i.custo!=null?Number(i.custo):custoSrv(r,i.servidor);if(!(c>0))ok=false;cu+=(Number(i.ativos)||0)*(c||0)}return {l:v-cu,ok}}
+   if(x.tipo==='mensal'){let cu=0,ok=true,vv=0;for(const i of x.itens||[]){if(srv&&norm(i.servidor)!==norm(srv))continue;vv+=(Number(i.ativos)||0)*(Number(i.valor)||0);const c=i.custo!=null?Number(i.custo):custoSrv(r,i.servidor);if(!(c>0))ok=false;cu+=(Number(i.ativos)||0)*(c||0)}return {l:(srv?vv:v)-cu,ok,vv:srv?vv:v}}
    const c=x.custo!=null?Number(x.custo):(Number(x.qtd)||0)*custoSrv(r,x.servidor);
-   return {l:v-(c||0),ok:c>0}}
-  function lucroDe(r,mes){let tot=0,rec=0,semCusto=0;for(const x of recs(r)){if(mes){const k=x.tipo==='mensal'?(x.mes||''):String(x.data||'').slice(0,7);if(k!==mes)continue}
-   const o=lucroX(r,x);if(o.skip)continue;if(!o.ok){semCusto++;continue}tot+=o.l;const v=Number(x.valor)||0;rec+=v>0?o.l*Math.min(1,recebido(x)/v):0}
+   return {l:v-(c||0),ok:c>0,vv:v}}
+  function lucroDe(r,mes,srv){let tot=0,rec=0,semCusto=0;for(const x of recs(r)){if(srv&&x.tipo!=='mensal'&&norm(x.servidor)!==norm(srv))continue;if(srv&&x.tipo==='mensal'&&!(x.itens||[]).some(i=>norm(i.servidor)===norm(srv)))continue;if(mes){const k=x.tipo==='mensal'?(x.mes||''):String(x.data||'').slice(0,7);if(k!==mes)continue}
+   const o=lucroX(r,x,srv);if(o.skip)continue;if(!o.ok){semCusto++;continue}tot+=o.l;const v=Number(x.valor)||0;rec+=v>0?o.l*Math.min(1,recebido(x)/v):0}
    return {tot,rec,semCusto}}
-  function graficoLucro(rs,titulo){
+  function graficoLucro(rs,titulo,srv){
    const d0=new Date(hoje()+'T12:00:00'),dados=[];for(let i=5;i>=0;i--){const d=new Date(d0.getFullYear(),d0.getMonth()-i,1,12);dados.push({m:d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'),t:0,r:0})}
-   for(const o of dados)for(const r of rs){const a=lucroDe(r,o.m);o.t+=a.tot;o.r+=a.rec}
+   for(const o of dados)for(const r of rs){const a=lucroDe(r,o.m,srv);o.t+=a.tot;o.r+=a.rec}
    const box=el('div',{className:'fox-rev-card',style:'margin:10px 0'});box.append(el('div',{textContent:titulo,style:'font-weight:800;margin-bottom:8px'}));
    if(dados.every(o=>!o.t)){box.append(el('div',{textContent:'Preencha o "R$ que eu pago" dos servidores para ver o lucro mês a mês.',style:'color:#bbb;font-size:14px'}));return box}
    const max=Math.max(1,...dados.map(o=>o.t));const row=el('div',{style:'display:flex;align-items:flex-end;gap:6px;height:130px'});
@@ -1044,9 +1044,12 @@ Obs: cliente pagou via Pix`,className:"w-full min-h-[110px] bg-[#171717] border 
      if(temAtv(r))c.append(el('div',{textContent:'📅 Por ativo: vence todo dia '+(r.diaVenc||'—'),style:'font-size:14px;color:#ffb27a;font-weight:700;margin-top:4px'}));
      if(r.obs)c.append(el('div',{textContent:'📝 '+r.obs,style:'color:#cfcfcf;font-size:14px;margin-top:4px'}));
      c.append(sec('🖥️ SERVIDORES'));
-     const sv=el('div',{className:'fox-t'});const G2='grid-template-columns:minmax(0,1fr) 74px 84px';
+     const sv=el('div',{className:'fox-t'});const G2='grid-template-columns:minmax(0,1fr) 70px 104px';
      sv.append(el('div',{className:'fox-th',style:G2},el('span',{textContent:'Servidor'}),el('span',{textContent:'Tipo'}),el('span',{textContent:'Valor',style:'text-align:right'})));
-     for(const x of r.servidores||[]){const at2=tipoS(r,x)==='ativo';sv.append(el('div',{className:'fox-tr',style:G2+';cursor:default;font-size:15px'},el('span',{textContent:x.servidor,style:'word-break:break-word'}),el('span',{textContent:at2?'📅 Ativo':'💳 Pré',style:'font-size:13px'}),el('span',{style:'font-size:13px;text-align:right'},brl(x.valor),...(Number(x.custo)>0?[el('div',{textContent:'Pego '+brl(x.custo)+' · lucro '+brl((Number(x.valor)||0)-Number(x.custo)),style:'font-size:11px;color:#8be9a8;white-space:nowrap'})]:[]))))}
+     for(const x of r.servidores||[]){const at2=tipoS(r,x)==='ativo';const cg=el('div',{style:'display:none;padding:6px 8px 10px'});
+      const lc=Number(x.custo)>0?[el('div',{textContent:'Pego '+brl(x.custo),style:'font-size:11px;color:#8be9a8'}),el('div',{textContent:'lucro '+brl((Number(x.valor)||0)-Number(x.custo)),style:'font-size:11px;color:#8be9a8;font-weight:800'})]:[];
+      const rw=el('div',{className:'fox-tr',style:G2+';cursor:pointer;font-size:15px',onclick:()=>{if(cg.style.display==='none'){cg.replaceChildren(graficoLucro([r],'📈 Lucro por mês — '+x.servidor,x.servidor));cg.style.display='block'}else cg.style.display='none'}},el('span',{style:'word-break:break-word'},x.servidor,el('div',{textContent:'toque p/ ver lucro ▾',style:'font-size:11px;color:#7CFFB2;font-weight:700'})),el('span',{textContent:at2?'📅 Ativo':'💳 Pré',style:'font-size:13px'}),el('span',{style:'font-size:13px;text-align:right'},brl(x.valor),...lc));
+      sv.append(rw,cg)}
      if(!(r.servidores||[]).length)sv.append(el('div',{className:'fox-tr',textContent:'Nenhum servidor cadastrado',style:'cursor:default;color:#999;font-size:14px'}));
      c.append(sv);
      c.append(sec('➕ LANÇAR'));
