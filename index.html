@@ -906,7 +906,7 @@ Obs: cliente pagou via Pix`,className:"w-full min-h-[110px] bg-[#171717] border 
  function setupRevendedores(){
   const norm=t=>String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
   const brl=n=>'R$ '+(Number(n)||0).toFixed(2).replace('.',',');
-  const num=t=>{const v=Number(String(t||'').replace(/\./g,'').replace(',','.'));return Number.isFinite(v)?v:NaN};
+  const num=t=>{let x=String(t||'').replace(/[^\d.,-]/g,'');if(x.includes(','))x=x.replace(/\./g,'').replace(',','.');else if(/^-?\d{1,3}(\.\d{3})+$/.test(x))x=x.replace(/\./g,'');const v=Number(x);return Number.isFinite(v)?v:NaN};
   const open=document.createElement('button');open.textContent='🤝 Revendedor servidor';open.style.cssText='display:block;margin:12px auto;padding:12px 20px;background:#ff6a00;color:#111;border:0;border-radius:12px;font:700 16px system-ui';
   const root=document.getElementById('root');document.body.insertBefore(open,root);
   const dlg=document.createElement('dialog');dlg.id='fox-rev-dialog';dlg.style.cssText='width:min(480px,calc(100vw - 20px));max-height:90vh;overflow:auto;box-sizing:border-box;padding:16px;background:#171717;color:#fff;border:2px solid #ff6a00;border-radius:18px;font:16px/1.4 system-ui';
@@ -1012,7 +1012,7 @@ Obs: cliente pagou via Pix`,className:"w-full min-h-[110px] bg-[#171717] border 
      c.append(sec('🖥️ SERVIDORES'));
      const sv=el('div',{className:'fox-t'});const G2='grid-template-columns:minmax(0,1fr) 74px 84px';
      sv.append(el('div',{className:'fox-th',style:G2},el('span',{textContent:'Servidor'}),el('span',{textContent:'Tipo'}),el('span',{textContent:'Valor',style:'text-align:right'})));
-     for(const x of r.servidores||[]){const at2=tipoS(r,x)==='ativo';sv.append(el('div',{className:'fox-tr',style:G2+';cursor:default;font-size:15px'},el('span',{textContent:x.servidor,style:'word-break:break-word'}),el('span',{textContent:at2?'📅 Ativo':'💳 Pré',style:'font-size:13px'}),el('span',{textContent:brl(x.valor),style:'font-size:13px;text-align:right'})))}
+     for(const x of r.servidores||[]){const at2=tipoS(r,x)==='ativo';sv.append(el('div',{className:'fox-tr',style:G2+';cursor:default;font-size:15px'},el('span',{textContent:x.servidor,style:'word-break:break-word'}),el('span',{textContent:at2?'📅 Ativo':'💳 Pré',style:'font-size:13px'}),el('span',{style:'font-size:13px;text-align:right'},brl(x.valor),...(Number(x.custo)>0?[el('div',{textContent:'Pego '+brl(x.custo)+' · lucro '+brl((Number(x.valor)||0)-Number(x.custo)),style:'font-size:11px;color:#8be9a8;white-space:nowrap'})]:[]))))}
      if(!(r.servidores||[]).length)sv.append(el('div',{className:'fox-tr',textContent:'Nenhum servidor cadastrado',style:'cursor:default;color:#999;font-size:14px'}));
      c.append(sv);
      c.append(sec('➕ LANÇAR'));
@@ -1192,7 +1192,8 @@ Obs: cliente pagou via Pix`,className:"w-full min-h-[110px] bg-[#171717] border 
     const tg=el('div',{className:'fox-rev-row',style:'flex:1 1 100%;margin:2px 0 8px'});
     tg.append(el('button',{type:'button',textContent:'💳 Pré-pago',className:sv.tipo==='pre'?'b1':'b2',style:'flex:1;height:40px',onclick:()=>{sv.tipo='pre';drawServers()}}),el('button',{type:'button',textContent:'📅 Por ativo',className:sv.tipo==='ativo'?'b1':'b2',style:'flex:1;height:40px',onclick:()=>{sv.tipo='ativo';drawServers()}}));
     const v=el('input',{placeholder:sv.tipo==='ativo'?'R$ por ativo':'R$ por crédito',inputMode:'decimal',value:sv.valor===''||sv.valor==null?'':String(sv.valor).replace('.',','),oninput:e=>{sv.valor=e.target.value}});v.style.cssText='flex:1 1 0;width:auto!important;min-width:0';
-    row.append(n,tg,v,el('button',{className:'bx',textContent:'✕',style:'width:50px;flex:0 0 50px;margin-bottom:10px',onclick:()=>{data.servidores.splice(i,1);drawServers()}}));box.append(row)});
+    const cu=el('input',{placeholder:'R$ que eu pago (opcional)',inputMode:'decimal',value:sv.custo===''||sv.custo==null?'':String(sv.custo).replace('.',','),oninput:e=>{sv.custo=e.target.value}});cu.style.cssText='flex:1 1 0;width:auto!important;min-width:0';
+    row.append(n,tg,v,cu,el('button',{className:'bx',textContent:'✕',style:'width:50px;flex:0 0 50px;margin-bottom:10px',onclick:()=>{data.servidores.splice(i,1);drawServers()}}));box.append(row)});
     diaBox.style.display=data.servidores.some(x=>x.tipo==='ativo')?'block':'none'}
    drawServers();
    dlg.append(el('button',{className:'b2',textContent:'+ Adicionar servidor',style:'width:100%;margin-bottom:12px',onclick:()=>{data.servidores.push({servidor:'',valor:'',tipo:'pre'});drawServers()}}));
@@ -1201,7 +1202,7 @@ Obs: cliente pagou via Pix`,className:"w-full min-h-[110px] bg-[#171717] border 
    const bar=el('div',{className:'fox-rev-row'});
    bar.append(el('button',{className:'b1',textContent:'Salvar',style:'flex:1',onclick:()=>{
     const nm=nome.value.trim();if(!nm){err.textContent='Preencha o nome do revendedor.';nome.focus();return}
-    const sv=[];for(const x of data.servidores){const s=String(x.servidor||'').trim();if(!s&&(x.valor===''||x.valor==null))continue;if(!s){err.textContent='Escreva o nome do servidor ou apague a linha.';return}const val=x.valor===''||x.valor==null?0:num(x.valor);if(!Number.isFinite(val)||val<0){err.textContent='Valor inválido em "'+s+'".';return}sv.push({servidor:s,valor:val,tipo:x.tipo||tipoS(data,x)})}
+    const sv=[];for(const x of data.servidores){const s=String(x.servidor||'').trim();if(!s&&(x.valor===''||x.valor==null))continue;if(!s){err.textContent='Escreva o nome do servidor ou apague a linha.';return}const val=x.valor===''||x.valor==null?0:num(x.valor);if(!Number.isFinite(val)||val<0){err.textContent='Valor inválido em "'+s+'".';return}const cus=x.custo===''||x.custo==null?0:num(x.custo);if(!Number.isFinite(cus)||cus<0){err.textContent='Valor que você paga inválido em "'+s+'".';return}sv.push({servidor:s,valor:val,custo:cus,tipo:x.tipo||tipoS(data,x)})}
     const hasA=sv.some(x=>x.tipo==='ativo'),hasP=sv.some(x=>x.tipo==='pre');const dv=Number(dia.value.replace(/\D/g,''));if(hasA&&!(dv>=1&&dv<=31)){err.textContent='Informe o dia do vencimento (1 a 31).';dia.focus();return}
     const rec={id:data.id,nome:nm,whatsapp:zap.value.trim(),obs:obs.value.trim(),servidores:sv,recargas:data.recargas||[],tipo:hasA&&!hasP?'mensal':'pre',diaVenc:hasA?dv:0,avisoAuto:avChk.checked};
     const cur=rows();const next=isNew?[...cur,rec]:cur.map(x=>x.id===rec.id?rec:x);
@@ -1213,7 +1214,7 @@ Obs: cliente pagou via Pix`,className:"w-full min-h-[110px] bg-[#171717] border 
  function setupCompras(){
   const norm=t=>String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
   const brl=n=>'R$ '+(Number(n)||0).toFixed(2).replace('.',',');
-  const num=t=>{const v=Number(String(t||'').replace(/\./g,'').replace(',','.'));return Number.isFinite(v)?v:NaN};
+  const num=t=>{let x=String(t||'').replace(/[^\d.,-]/g,'');if(x.includes(','))x=x.replace(/\./g,'').replace(',','.');else if(/^-?\d{1,3}(\.\d{3})+$/.test(x))x=x.replace(/\./g,'');const v=Number(x);return Number.isFinite(v)?v:NaN};
   const hoje=()=>new Date().toLocaleDateString('en-CA');
   const fmt=d=>d?String(d).split('-').reverse().join('/'):'';
   const maisDias=n=>{const d=new Date();d.setDate(d.getDate()+n);return d.toLocaleDateString('en-CA')};
