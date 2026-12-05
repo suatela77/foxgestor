@@ -242,6 +242,19 @@ document.addEventListener('input',function(event){if(ids.includes(event.target.i
 #root #fox-client-list .fox-client-actions>button{font-size:14px!important;height:40px!important;min-height:40px!important}
 #root #fox-client-list .fox-client-actions>button:last-child{flex:0 0 44px!important;min-width:44px!important;width:44px!important}
 </style>
+<style id="fox-form-contrast">
+div:has(>.mb-3>#cliNome) label:not(.fox-notification-row){opacity:1!important;color:#ffd0a8!important;font-size:14px!important;letter-spacing:.05em!important;font-weight:900!important}
+div:has(>.mb-3>#cliNome) label[for=cliZap]{color:#25D366!important}
+div:has(>.mb-3>#cliNome) input:not([type=checkbox]),div:has(>.mb-3>#cliNome) select{background:#262626!important;border:2px solid #ff9a4d!important;color:#fff!important;font-size:17px!important;font-weight:600!important;height:52px!important;border-radius:14px!important}
+div:has(>.mb-3>#cliNome) input::placeholder{color:#c9c9c9!important;opacity:1!important}
+div:has(>.mb-3>#cliNome) input:focus,div:has(>.mb-3>#cliNome) select:focus{border-color:#ffd36b!important;box-shadow:0 0 0 3px #ffd36b44!important}
+div:has(>.mb-3>#cliNome)>button[type=button],div:has(>.mb-3>#cliNome)>.mb-3 button[type=button]{background:#2e2e2e!important;border:2px solid #ff9a4d!important;color:#fff!important;font-size:16px!important;font-weight:800!important;height:52px!important;border-radius:14px!important}
+div:has(>.mb-3>#cliNome) .fox-notification-controls{border:2px solid #25D366!important;background:#1c241e!important}
+div:has(>.mb-3>#cliNome) .fox-notification-controls legend{color:#7CFFB2!important;font-size:16px!important;font-weight:900!important}
+div:has(>.mb-3>#cliNome) .fox-notification-row span{color:#fff!important;font-size:16px!important;font-weight:700!important}
+div:has(>.mb-3>#cliNome) .fox-notification-controls p{color:#d8d8d8!important;font-size:13px!important}
+div:has(>.mb-3>#cliNome)>button:not([type=button]){height:56px!important;font-size:18px!important;border-radius:14px!important}
+</style>
 </head>
 <body>
 <!-- Abertura com vídeo removida (01/11/2026): o sistema abre direto. -->
