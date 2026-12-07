@@ -1023,6 +1023,19 @@ Obs: cliente pagou via Pix`,className:"w-full min-h-[110px] bg-[#171717] border 
    const lab=el('div',{style:'display:flex;gap:6px;margin-top:4px'});for(const o of dados)lab.append(el('div',{textContent:o.m.slice(5)+'/'+o.m.slice(2,4),style:'flex:1;text-align:center;font-size:11px;color:#bbb'}));box.append(lab);
    box.append(el('div',{textContent:'🟩 Recebido   🟨 A receber (fiado) — valores em R$',style:'font-size:12px;color:#bbb;margin-top:6px'}));
    return box}
+  let PIX=null;
+  function pixLoad(){try{if(typeof client==='undefined')return;client.from('fox_pix').select('*').then(r=>{const x=r&&r.data&&r.data[0];if(x)PIX=x}).catch(()=>{})}catch{}}
+  function pixTexto(valor){
+   if(!PIX||!PIX.chave)return '';
+   const lim=(t,n)=>String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9 ]/g,'').toUpperCase().slice(0,n);
+   const nome=lim(PIX.nome,25)||'RECEBEDOR',cid=lim(PIX.cidade,15)||'BRASIL',v=Math.round((Number(valor)||0)*100)/100;
+   const tlv=(i,x)=>i+String(x.length).padStart(2,'0')+x;
+   let p=tlv('00','01')+tlv('01','11')+tlv('26',tlv('00','br.gov.bcb.pix')+tlv('01',PIX.chave))+tlv('52','0000')+tlv('53','986');
+   if(v>0)p+=tlv('54',v.toFixed(2));p+=tlv('58','BR')+tlv('59',nome)+tlv('60',cid)+tlv('62',tlv('05','***'))+'6304';
+   let c=0xFFFF;for(const ch of new TextEncoder().encode(p)){c^=ch<<8;for(let k=0;k<8;k++)c=(c&0x8000)?((c<<1)^0x1021)&0xFFFF:(c<<1)&0xFFFF}p+=c.toString(16).toUpperCase().padStart(4,'0');
+   const e=encodeURIComponent;
+   return '\n\n💳 *Pix copia e cola* (toque e segure para copiar):\n'+p+'\n\n📲 QR Code para pagar: https://foxgestor.pages.dev/?pix='+v.toFixed(2)+'&c='+e(PIX.chave)+'&n='+e(PIX.nome||'RECEBEDOR')+'&l='+e(PIX.cidade||'BRASIL');
+  }
   function pixForm(){
    dlg.replaceChildren();dlg.append(el('h2',{textContent:'💳 Minha chave Pix'}),el('p',{textContent:'Esta chave vai no fim dos avisos automáticos de cobrança (revendedores e clientes), com o Pix copia e cola e o QR Code já com o valor.',style:'color:#bbb;font-size:15px;line-height:1.4'}));
    const ch=el('input',{placeholder:'CPF, CNPJ, e-mail, celular ou chave aleatória'}),nm=el('input',{placeholder:'Nome de quem recebe (como no banco)'}),ci=el('input',{placeholder:'Cidade',value:'Cabo Frio'});
@@ -1274,7 +1287,7 @@ Obs: cliente pagou via Pix`,className:"w-full min-h-[110px] bg-[#171717] border 
      if(!x.pago||(x.parc||[]).length){c.append(el('div',{textContent:'Total '+brl(x.valor)+' · Pago '+brl(recebido(x))+' · Falta '+brl(resta(x)),style:'font-weight:800;font-size:15px;color:'+(x.pago?'#7CFFB2':'#ffd36b')}));for(const [pi,p] of (x.parc||[]).entries())c.append(el('div',{style:'display:flex;justify-content:space-between;gap:8px;font-size:14px;color:#cfcfcf;padding:3px 0'},el('span',{textContent:'💵 '+fmt(p.data)+' · pagamento'}),el('span',{style:'white-space:nowrap'},el('b',{textContent:brl(p.valor),style:'color:#7CFFB2'}),el('button',{textContent:'✕',title:'Desfazer este pagamento',style:'height:26px;width:30px;padding:0;margin-left:8px;background:#5a1d1d;color:#fff;border-radius:8px',onclick:ev=>{ev.stopPropagation();upd(id,y=>{y.recargas=recs(y).map(z=>{if(z.id!==x.id)return z;const n={...z,parc:(z.parc||[]).filter((_,k)=>k!==pi)};if(!n.parc.length)delete n.parc;n.pago=false;if(!n.vence)n.vence=maisDias(7);return n});return y});extrato(id,filtro)}}))))}
     const bar=el('div',{className:'fox-rev-row',style:'flex-wrap:wrap'});
     if(!x.pago){bar.append(el('button',{className:'b1',textContent:'💵 Lançar pagamento (parcial ou total)',style:'flex:1 1 100%',onclick:()=>pagarForm(r,x)}));bar.append(el('button',{className:'b2',textContent:'✅ Marcar tudo como pago ('+brl(resta(x))+')',style:'flex:1 1 100%',onclick:()=>{upd(id,y=>{y.recargas=recs(y).map(z=>z.id===x.id?{...z,pago:true,pagoEm:hoje(),vence:''}:z);return y});extrato(id,filtro)}}));
-     const zap=String(r.whatsapp||'').replace(/\D/g,'');if(zap){const msg=x.tipo==='mensal'?('Olá '+r.nome+'! Fechamento da mensalidade de '+mesFmt(x.mes)+':\n'+(x.itens||[]).map(it=>'• '+it.servidor+': '+it.ativos+' ativos × '+brl(it.valor)+' = '+brl(it.ativos*it.valor)).join('\n')+'\n\nTotal: '+brl(resta(x))+'\nVencimento: '+fmt(x.vence)+'\nObrigado!'):x.tipo==='outro'?('Olá '+r.nome+'! Lembrete: '+(x.descricao||x.servidor)+', no valor de '+brl(resta(x))+', combinado para pagamento até '+fmt(x.vence)+'. Obrigado!'):('Olá '+r.nome+'! Lembrete: recarga de '+x.servidor+' ('+x.qtd+(x.qtd===1?' crédito':' créditos')+') no valor de '+brl(resta(x))+', combinada para pagamento até '+fmt(x.vence)+'. Obrigado!');bar.append(el('a',{textContent:x.tipo==='mensal'?'📱 Enviar aviso no WhatsApp':'📱 Cobrar no WhatsApp',href:'https://wa.me/'+(zap.length<=11?'55'+zap:zap)+'?text='+encodeURIComponent(msg),target:'_blank',rel:'noopener',style:'flex:1 1 100%;text-align:center;background:#1f6f43;color:#fff;border-radius:10px;padding:12px;font-weight:700;text-decoration:none'}))}}
+     const zap=String(r.whatsapp||'').replace(/\D/g,'');if(zap){const msg=x.tipo==='mensal'?('Olá '+r.nome+'! Fechamento da mensalidade de '+mesFmt(x.mes)+':\n'+(x.itens||[]).map(it=>'• '+it.servidor+': '+it.ativos+' ativos × '+brl(it.valor)+' = '+brl(it.ativos*it.valor)).join('\n')+'\n\nTotal: '+brl(resta(x))+'\nVencimento: '+fmt(x.vence)+'\nObrigado!'):x.tipo==='outro'?('Olá '+r.nome+'! Lembrete: '+(x.descricao||x.servidor)+', no valor de '+brl(resta(x))+', combinado para pagamento até '+fmt(x.vence)+'. Obrigado!'):('Olá '+r.nome+'! Lembrete: recarga de '+x.servidor+' ('+x.qtd+(x.qtd===1?' crédito':' créditos')+') no valor de '+brl(resta(x))+', combinada para pagamento até '+fmt(x.vence)+'. Obrigado!');bar.append(el('a',{textContent:x.tipo==='mensal'?'📱 Enviar aviso no WhatsApp':'📱 Cobrar no WhatsApp',href:'https://wa.me/'+(zap.length<=11?'55'+zap:zap)+'?text='+encodeURIComponent(msg+pixTexto(resta(x))),target:'_blank',rel:'noopener',style:'flex:1 1 100%;text-align:center;background:#1f6f43;color:#fff;border-radius:10px;padding:12px;font-weight:700;text-decoration:none'}))}}
     bar.append(el('button',{className:'b2',textContent:'✏️ Editar',style:'flex:1',onclick:()=>x.tipo==='mensal'?mesForm(r,x):x.tipo==='outro'?outroForm(r,x):recForm(r,x)}),el('button',{className:'bx',textContent:'🗑️ Excluir',style:'flex:1;min-width:110px',onclick:()=>{if(confirm('Excluir '+(x.tipo==='mensal'?'a cobrança de '+mesFmt(x.mes):(x.tipo==='outro'?'este lançamento':'esta recarga'))+' de '+brl(x.valor)+'?\n(as fotos dele também serão apagadas)')){fDelTodas(x.id);upd(id,y=>{y.recargas=recs(y).filter(z=>z.id!==x.id);return y});extrato(id,filtro)}}}));
     c.append(bar);tb.append(c)}}
    if(lst.length)dlg.append(tb);
@@ -1330,7 +1343,7 @@ Obs: cliente pagou via Pix`,className:"w-full min-h-[110px] bg-[#171717] border 
     if(save(next.sort((a,b)=>norm(a.nome).localeCompare(norm(b.nome)))))list()}}),el('button',{className:'b2',textContent:'Cancelar',onclick:list}));
    dlg.append(bar);nome.focus();
   }
-  open.onclick=()=>{q='';list();dlg.showModal()};
+  open.onclick=()=>{q='';pixLoad();list();dlg.showModal()};
  }
  function setupCompras(){
   const norm=t=>String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
