@@ -38,7 +38,7 @@ select
     when 3 then '⏳ Vence em *3 dias* ('||to_char(due,'DD/MM')||E').'
     when 0 then '⏳ Vence *hoje* ('||to_char(due,'DD/MM')||E').'
     else '🔴 Venceu em *'||to_char(due,'DD/MM')||E'*.'
-  end||E'\nFaça o pagamento e envie o comprovante aqui. Se já pagou, desconsidere este aviso. 💚'
+  end||E'\n\n💳 *Chave Pix (celular):* 22981101833'||E'\nFaça o pagamento e envie o comprovante aqui. Se já pagou, desconsidere este aviso. 💚'
 from sel where off is not null;
 $f$;
 
