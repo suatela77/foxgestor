@@ -1,4 +1,27 @@
 -- Avisos automáticos de revendedores (fiado e mensalidade), mesmo caminho dos avisos de clientes.
+-- Pix "copia e cola" (BR Code estático com valor) da chave do Marco
+create or replace function public.fox_pix_payload(p_valor numeric)
+returns text language plpgsql immutable set search_path = '' as $f$
+declare
+  chave text := '+5522981101833';
+  nome text := 'MARCO COUTO';
+  cidade text := 'CABO FRIO';
+  v text := to_char(round(p_valor,2),'FM9999999990.00');
+  mai text; p text; crc int := 65535; i int; j int; b int;
+begin
+  mai := '0014br.gov.bcb.pix'||'01'||lpad(length(chave)::text,2,'0')||chave;
+  p := '000201'||'010211'||'26'||lpad(length(mai)::text,2,'0')||mai||'52040000'||'5303986';
+  if p_valor is not null and p_valor>0 then p := p||'54'||lpad(length(v)::text,2,'0')||v; end if;
+  p := p||'5802BR'||'59'||lpad(length(nome)::text,2,'0')||nome||'60'||lpad(length(cidade)::text,2,'0')||cidade||'62070503***'||'6304';
+  for i in 1..length(p) loop
+    crc := crc # (ascii(substr(p,i,1)) << 8);
+    for j in 1..8 loop
+      if (crc & 32768)<>0 then crc := ((crc << 1) # 4129) & 65535; else crc := (crc << 1) & 65535; end if;
+    end loop;
+  end loop;
+  return p||upper(lpad(to_hex(crc),4,'0'));
+end $f$;
+
 create or replace function public.fox_reseller_notices(p_user uuid, p_day date)
 returns table(client_id text, due_date date, offset_days integer, number text, message text)
 language sql stable security definer set search_path = '' as $f$
@@ -38,7 +61,7 @@ select
     when 3 then '⏳ Vence em *3 dias* ('||to_char(due,'DD/MM')||E').'
     when 0 then '⏳ Vence *hoje* ('||to_char(due,'DD/MM')||E').'
     else '🔴 Venceu em *'||to_char(due,'DD/MM')||E'*.'
-  end||E'\n\n💳 *Chave Pix (celular):* 22981101833'||E'\nFaça o pagamento e envie o comprovante aqui. Se já pagou, desconsidere este aviso. 💚'
+  end||E'\n\n💳 *Pix copia e cola* (toque e segure para copiar):\n'||public.fox_pix_payload(rest)||E'\n\n📲 QR Code para pagar: https://foxgestor.pages.dev/pix.html?v='||replace(to_char(round(rest,2),'FM9999999990.00'),',','.')||E'\n\nFaça o pagamento e envie o comprovante aqui. Se já pagou, desconsidere este aviso. 💚'
 from sel where off is not null;
 $f$;
 
