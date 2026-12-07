@@ -61,7 +61,7 @@ select
     when 3 then '⏳ Vence em *3 dias* ('||to_char(due,'DD/MM')||E').'
     when 0 then '⏳ Vence *hoje* ('||to_char(due,'DD/MM')||E').'
     else '🔴 Venceu em *'||to_char(due,'DD/MM')||E'*.'
-  end||E'\n\n💳 *Pix copia e cola* (toque e segure para copiar):\n'||public.fox_pix_payload(rest)||E'\n\n📲 QR Code para pagar: https://foxgestor.pages.dev/pix.html?v='||replace(to_char(round(rest,2),'FM9999999990.00'),',','.')||E'\n\nFaça o pagamento e envie o comprovante aqui. Se já pagou, desconsidere este aviso. 💚'
+  end||E'\n\n💳 *Pix copia e cola* (toque e segure para copiar):\n'||public.fox_pix_payload(rest)||E'\n\n📲 QR Code para pagar: https://foxgestor.pages.dev/?pix='||replace(to_char(round(rest,2),'FM9999999990.00'),',','.')||E'\n\nFaça o pagamento e envie o comprovante aqui. Se já pagou, desconsidere este aviso. 💚'
 from sel where off is not null;
 $f$;
 
