@@ -1267,13 +1267,21 @@ Obs: cliente pagou via Pix`,className:"w-full min-h-[110px] bg-[#171717] border 
    const dl=el('datalist',{id:'fox-rev-servers'});try{for(const l of (api().servers()||[]))dl.append(el('option',{value:l}))}catch{}dlg.append(dl);
    const box=el('div');dlg.append(box);
    function drawServers(){box.replaceChildren();data.servidores.forEach((sv,i)=>{if(!sv.tipo)sv.tipo=tipoS(data,sv);
-    const row=el('div',{className:'fox-rev-row',style:'flex-wrap:wrap;gap:0 8px;border:1px solid #3a3a3a;border-radius:12px;padding:8px;margin-bottom:10px;background:#1c1c1c'});
+    const row=el('div',{className:'fox-rev-row',style:'flex-wrap:wrap;gap:0 8px;border:1px solid #ffffff2a;border-left:5px solid #ff6a00;border-radius:12px;padding:10px;margin-bottom:14px;background:#ffffff0a'});
     const n=el('input',{placeholder:'Servidor',value:sv.servidor,oninput:e=>{sv.servidor=e.target.value}});n.setAttribute('list','fox-rev-servers');n.style.cssText='flex:1 1 100%';
     const tg=el('div',{className:'fox-rev-row',style:'flex:1 1 100%;margin:2px 0 8px'});
     tg.append(el('button',{type:'button',textContent:'💳 Pré-pago',className:sv.tipo==='pre'?'b1':'b2',style:'flex:1;height:40px',onclick:()=>{sv.tipo='pre';drawServers()}}),el('button',{type:'button',textContent:'📅 Por ativo',className:sv.tipo==='ativo'?'b1':'b2',style:'flex:1;height:40px',onclick:()=>{sv.tipo='ativo';drawServers()}}));
     const v=el('input',{placeholder:sv.tipo==='ativo'?'R$ por ativo':'R$ por crédito',inputMode:'decimal',value:sv.valor===''||sv.valor==null?'':String(sv.valor).replace('.',','),oninput:e=>{sv.valor=e.target.value}});v.style.cssText='flex:1 1 0;width:auto!important;min-width:0';
     const cu=el('input',{placeholder:'R$ que eu pago (opcional)',inputMode:'decimal',value:sv.custo===''||sv.custo==null?'':String(sv.custo).replace('.',','),oninput:e=>{sv.custo=e.target.value}});cu.style.cssText='flex:1 1 0;width:auto!important;min-width:0';
-    row.append(n,tg,v,cu,el('button',{className:'bx',textContent:'✕',style:'width:50px;flex:0 0 50px;margin-bottom:10px',onclick:()=>{data.servidores.splice(i,1);drawServers()}}));box.append(row)});
+    const lb=(t,c)=>el('label',{textContent:t,style:'display:block;margin:0 0 4px;font-size:13px;font-weight:800;color:'+c});
+    const nl=el('label',{textContent:'Nome do servidor',style:'flex:1 1 100%;display:block;margin:0;font-size:13px;font-weight:800;color:#ffb27a'});
+    const cV=el('div',{style:'flex:1 1 0;min-width:0'},lb('💰 Vendo por (R$)','#ffd0a8'),v),cC=el('div',{style:'flex:1 1 0;min-width:0'},lb('🧾 Eu pago (R$)','#ffb3b3'),cu);
+    v.style.cssText='width:100%!important;min-width:0;margin:0';cu.style.cssText='width:100%!important;min-width:0;margin:0';
+    v.placeholder=sv.tipo==='ativo'?'por cliente ativo':'por crédito';cu.placeholder='opcional';
+    const lr=el('div',{style:'flex:1 1 100%;display:flex;gap:8px;align-items:flex-end'},cV,cC,el('button',{className:'bx',textContent:'✕',title:'Remover servidor',style:'width:50px;flex:0 0 50px;height:44px',onclick:()=>{data.servidores.splice(i,1);drawServers()}}));
+    const ln=el('div',{style:'flex:1 1 100%;font-weight:800;font-size:13px;min-height:18px;margin-top:2px'});const calcLn=()=>{const vv=num(v.value),cc=num(cu.value);if(Number.isFinite(vv)&&Number.isFinite(cc)&&cc>0){const l=vv-cc;ln.textContent='📈 Meu lucro: '+brl(l)+(sv.tipo==='ativo'?' por ativo':' por crédito');ln.style.color=l>=0?'#7CFFB2':'#ff8a8a'}else ln.textContent=''};
+    v.addEventListener('input',calcLn);cu.addEventListener('input',calcLn);calcLn();
+    row.append(nl,n,tg,lr,ln);box.append(row)});
     diaBox.style.display=data.servidores.some(x=>x.tipo==='ativo')?'block':'none'}
    drawServers();
    dlg.append(el('button',{className:'b2',textContent:'+ Adicionar servidor',style:'width:100%;margin-bottom:12px',onclick:()=>{data.servidores.push({servidor:'',valor:'',tipo:'pre'});drawServers()}}));
