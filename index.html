@@ -1038,11 +1038,11 @@ Obs: cliente pagou via Pix`,className:"w-full min-h-[110px] bg-[#171717] border 
   }
   function pixForm(){
    dlg.replaceChildren();dlg.append(el('h2',{textContent:'💳 Minha chave Pix'}),el('p',{textContent:'Esta chave vai no fim dos avisos automáticos de cobrança (revendedores e clientes), com o Pix copia e cola e o QR Code já com o valor.',style:'color:#bbb;font-size:15px;line-height:1.4'}));
-   const ch=el('input',{placeholder:'CPF, CNPJ, e-mail, celular ou chave aleatória'}),nm=el('input',{placeholder:'Nome de quem recebe (como no banco)'}),ci=el('input',{placeholder:'Cidade',value:'Cabo Frio'});
+   const ch=el('input',{placeholder:'CPF, CNPJ, e-mail, celular ou chave aleatória'}),nm=el('input',{placeholder:'Nome de quem recebe (como no banco)'}),ci=el('input',{placeholder:'Cidade (opcional)'});
    const msg=el('p',{style:'font-weight:700;min-height:20px;margin:8px 0'});
-   dlg.append(el('label',{textContent:'Chave Pix *'}),ch,el('div',{textContent:'Celular: com DDD, ex.: 22981101833 (eu coloco o +55).',style:'font-size:13px;color:#999;margin:-4px 0 8px'}),el('label',{textContent:'Nome de quem recebe *'}),nm,el('label',{textContent:'Cidade'}),ci,msg);
+   dlg.append(el('label',{textContent:'Chave Pix *'}),ch,el('div',{textContent:'Celular: com DDD, ex.: 22981101833 (eu coloco o +55).',style:'font-size:13px;color:#999;margin:-4px 0 8px'}),el('label',{textContent:'Nome de quem recebe *'}),nm,el('label',{textContent:'Cidade (opcional)'}),ci,msg);
    const t=typeof client!=='undefined'?client.from('fox_pix'):null;
-   if(t)t.select('*').then(r=>{const x=r&&r.data&&r.data[0];if(x){ch.value=x.chave||'';nm.value=x.nome||'';ci.value=x.cidade||'Cabo Frio'}}).catch(()=>{});
+   if(t)t.select('*').then(r=>{const x=r&&r.data&&r.data[0];if(x){ch.value=x.chave||'';nm.value=x.nome||'';ci.value=x.cidade||''}}).catch(()=>{});
    const norm2=v=>{v=v.trim();if(/^[\w.+-]+@[\w-]+(\.[\w-]+)+$/.test(v))return v.toLowerCase();const d=v.replace(/\D/g,'');if(/^\d{2}9\d{8}$/.test(d)||/^\d{2}[2-9]\d{7}$/.test(d)&&false)return '+55'+d;if(/^55\d{2}9\d{8}$/.test(d))return '+'+d;if(/^\+55\d{10,11}$/.test(v.replace(/[^\d+]/g,'')))return v.replace(/[^\d+]/g,'');if(/^\d{11}$/.test(d)||/^\d{14}$/.test(d))return d;return v};
    const bar=el('div',{className:'fox-rev-row'});
    bar.append(el('button',{className:'b1',textContent:'Salvar',style:'flex:1',onclick:async()=>{
@@ -1050,7 +1050,7 @@ Obs: cliente pagou via Pix`,className:"w-full min-h-[110px] bg-[#171717] border 
     if(!c){msg.textContent='Informe a chave Pix.';return}if(!n){msg.textContent='Informe o nome de quem recebe.';return}
     if(!t){msg.textContent='Entre na sua conta para salvar.';return}
     msg.style.color='#bbb';msg.textContent='Salvando…';
-    try{const r=await t.upsert({chave:c,nome:n,cidade:ci.value.trim()||'Cabo Frio',atualizado:new Date().toISOString()},{onConflict:'user_id'});if(r&&r.error)throw r.error;msg.style.color='#7CFFB2';msg.textContent='✅ Salvo! Os próximos avisos já vão com esta chave.'}catch(e){msg.style.color='#ff9b9b';msg.textContent='⚠️ Não consegui salvar: '+((e&&e.message)||'tente de novo')}}}),el('button',{className:'b2',textContent:'Voltar',onclick:list}));dlg.append(bar);
+    try{const r=await t.upsert({chave:c,nome:n,cidade:ci.value.trim(),atualizado:new Date().toISOString()},{onConflict:'user_id'});if(r&&r.error)throw r.error;msg.style.color='#7CFFB2';msg.textContent='✅ Salvo! Os próximos avisos já vão com esta chave.'}catch(e){msg.style.color='#ff9b9b';msg.textContent='⚠️ Não consegui salvar: '+((e&&e.message)||'tente de novo')}}}),el('button',{className:'b2',textContent:'Voltar',onclick:list}));dlg.append(bar);
   }
   function list(){
    dlg.replaceChildren();
