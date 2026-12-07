@@ -1,15 +1,26 @@
 -- Avisos automáticos de revendedores (fiado e mensalidade), mesmo caminho dos avisos de clientes.
--- Pix "copia e cola" (BR Code estático com valor) da chave do Marco
-create or replace function public.fox_pix_payload(p_valor numeric)
+-- Chave Pix de cada conta (cada usuário do Gestor Fox cadastra a sua)
+create table if not exists public.fox_pix(
+  user_id uuid primary key default auth.uid() references auth.users(id) on delete cascade,
+  chave text not null, nome text not null default '', cidade text not null default 'BRASIL',
+  atualizado timestamptz not null default now()
+);
+alter table public.fox_pix enable row level security;
+drop policy if exists fox_pix_dono on public.fox_pix;
+create policy fox_pix_dono on public.fox_pix for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+revoke all on public.fox_pix from anon;
+grant select, insert, update, delete on public.fox_pix to authenticated;
+
+drop function if exists public.fox_pix_payload(numeric);
+create or replace function public.fox_pix_payload(p_valor numeric, p_chave text, p_nome text, p_cidade text)
 returns text language plpgsql immutable set search_path = '' as $f$
 declare
-  chave text := '+5522981101833';
-  nome text := 'MARCO COUTO';
-  cidade text := 'CABO FRIO';
+  nome text := upper(left(regexp_replace(translate(coalesce(nullif(trim(p_nome),''),'RECEBEDOR'),'ÁÀÂÃÉÊÍÓÔÕÚÇáàâãéêíóôõúç','AAAAEEIOOOUCaaaaeeiooouc'),'[^A-Za-z0-9 ]','','g'),25));
+  cidade text := upper(left(regexp_replace(translate(coalesce(nullif(trim(p_cidade),''),'BRASIL'),'ÁÀÂÃÉÊÍÓÔÕÚÇáàâãéêíóôõúç','AAAAEEIOOOUCaaaaeeiooouc'),'[^A-Za-z0-9 ]','','g'),15));
   v text := to_char(round(p_valor,2),'FM9999999990.00');
-  mai text; p text; crc int := 65535; i int; j int; b int;
+  mai text; p text; crc int := 65535; i int; j int;
 begin
-  mai := '0014br.gov.bcb.pix'||'01'||lpad(length(chave)::text,2,'0')||chave;
+  mai := '0014br.gov.bcb.pix'||'01'||lpad(length(p_chave)::text,2,'0')||p_chave;
   p := '000201'||'010211'||'26'||lpad(length(mai)::text,2,'0')||mai||'52040000'||'5303986';
   if p_valor is not null and p_valor>0 then p := p||'54'||lpad(length(v)::text,2,'0')||v; end if;
   p := p||'5802BR'||'59'||lpad(length(nome)::text,2,'0')||nome||'60'||lpad(length(cidade)::text,2,'0')||cidade||'62070503***'||'6304';
@@ -21,6 +32,18 @@ begin
   end loop;
   return p||upper(lpad(to_hex(crc),4,'0'));
 end $f$;
+
+-- Texto do Pix para o fim das mensagens; vazio se a conta ainda não cadastrou a chave
+create or replace function public.fox_pix_texto(p_user uuid, p_valor numeric)
+returns text language sql stable security definer set search_path = '' as $f$
+select coalesce((select
+  E'\n\n💳 *Pix copia e cola* (toque e segure para copiar):\n'||public.fox_pix_payload(p_valor,x.chave,x.nome,x.cidade)
+  ||E'\n\n📲 QR Code para pagar: https://foxgestor.pages.dev/?pix='||replace(to_char(round(coalesce(p_valor,0),2),'FM9999999990.00'),',','.')
+  ||'&c='||replace(replace(replace(x.chave,'+','%2B'),' ','%20'),'&','%26')
+  ||'&n='||replace(replace(coalesce(nullif(trim(x.nome),''),'RECEBEDOR'),' ','%20'),'&','%26')
+  ||'&l='||replace(replace(coalesce(nullif(trim(x.cidade),''),'BRASIL'),' ','%20'),'&','%26')
+ from public.fox_pix x where x.user_id=p_user),'')
+$f$;
 
 create or replace function public.fox_reseller_notices(p_user uuid, p_day date)
 returns table(client_id text, due_date date, offset_days integer, number text, message text)
@@ -61,7 +84,7 @@ select
     when 3 then '⏳ Vence em *3 dias* ('||to_char(due,'DD/MM')||E').'
     when 0 then '⏳ Vence *hoje* ('||to_char(due,'DD/MM')||E').'
     else '🔴 Venceu em *'||to_char(due,'DD/MM')||E'*.'
-  end||E'\n\n💳 *Pix copia e cola* (toque e segure para copiar):\n'||public.fox_pix_payload(rest)||E'\n\n📲 QR Code para pagar: https://foxgestor.pages.dev/?pix='||replace(to_char(round(rest,2),'FM9999999990.00'),',','.')||E'\n\nFaça o pagamento e envie o comprovante aqui. Se já pagou, desconsidere este aviso. 💚'
+  end||public.fox_pix_texto(p_user,rest)||E'\n\nFaça o pagamento e envie o comprovante aqui. Se já pagou, desconsidere este aviso. 💚'
 from sel where off is not null;
 $f$;
 
@@ -124,6 +147,7 @@ with client_notices as (
    when 0 then 'Faça o pagamento e envie o comprovante aqui para continuar assistindo! 💚'
    else 'Renove hoje para voltar a assistir! Qualquer dúvida, estamos à disposição. 💚'
   end
+  ||public.fox_pix_texto(p_user,case when (c->>'valor') ~ '^[0-9]+(\.[0-9]+)?$' then (c->>'valor')::numeric else 0 end)
  from eligible
 )
 select * from client_notices
