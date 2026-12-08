@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/pedido-servidor.txt', '.github/servidor/aplicar.sql']
+    paths: ['.github/pedido-servidor.txt', '.github/servidor/aplicar.sql', '.github/servidor/functions/**']
 permissions:
   contents: write
 jobs:
@@ -17,6 +17,13 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: 2.54.11
+      - name: Publicar funções do servidor
+        run: |
+          set -e
+          if [ -d .github/servidor/functions ]; then
+            mkdir -p supabase/functions
+            for d in .github/servidor/functions/*/; do f=$(basename "$d"); rm -rf "supabase/functions/$f"; cp -r "$d" "supabase/functions/$f"; supabase functions deploy "$f" --project-ref "$REF" --use-api --no-verify-jwt; echo "publicada: $f"; done
+          fi
       - name: Aplicar alteração no banco
         run: |
           set -e

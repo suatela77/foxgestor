@@ -1033,9 +1033,10 @@ Obs: cliente pagou via Pix`,className:"w-full min-h-[110px] bg-[#171717] border 
    const d=o.fim?new Date(String(o.fim).slice(0,10)+'T12:00:00'):null,dt=d&&!isNaN(d)?d.toLocaleDateString('pt-BR'):'',hoje0=new Date();hoje0.setHours(12,0,0,0);
    const dias=d&&!isNaN(d)?Math.round((d-hoje0)/86400000):null;
    const plano=String(o.plano||'').replace(/\s*\(\s*R\$[^)]*\)\s*$/,'').trim();
-   let m='🦊 Olá, *'+nome.toUpperCase()+'*! '+(plano?'Seu plano *'+plano+'* ':'Sua assinatura ')+(dias===null?'está para vencer.':dias<0?'venceu em *'+dt+'*.':dias===0?'vence *hoje* ('+dt+').':'vence em *'+dias+(dias===1?' dia':' dias')+'* ('+dt+').');
-   if(val>0)m+='\n💰 Valor da renovação: *R$ '+val.toFixed(2).replace('.',',')+'*';
-   m+='\n'+(dias!==null&&dias<0?'Renove hoje para voltar a assistir! 💚':'Faça o pagamento e envie o comprovante aqui para continuar assistindo! 💚');
+   const nm=nome.charAt(0).toUpperCase()+nome.slice(1).toLowerCase();
+   let m='🦊 Olá, *'+nm+'*! Tudo bem? 😊\n'+(dias!==null&&dias<0?'Estamos passando para avisar que ':'Estamos passando somente para informar que ')+(plano?'o seu plano *'+plano+'* ':'a sua assinatura ')+(dias===null?'está para vencer.':dias<0?'venceu em *'+dt+'*.':dias===0?'vence *hoje* ('+dt+').':'vence em *'+dias+(dias===1?' dia':' dias')+'* ('+dt+').');
+   if(val>0)m+='\n💰 '+(dias!==null&&dias<0?'Valor para renovar':'Valor da renovação')+': *R$ '+val.toFixed(2).replace('.',',')+'*';
+   m+='\n\n'+(dias!==null&&dias<0?'Para voltar a assistir, é só realizar o pagamento e enviar o comprovante aqui, por gentileza.':'Realize o pagamento e envie o comprovante aqui, por gentileza!')+'\nSe já pagou, desconsidere este aviso. Agradecemos muito pela parceria! 😃';
    m+=pixTexto(val);
    window.open('https://wa.me/'+phone+'?text='+encodeURIComponent(m),'_blank','noopener,noreferrer');
   };
@@ -1049,7 +1050,7 @@ Obs: cliente pagou via Pix`,className:"w-full min-h-[110px] bg-[#171717] border 
    if(v>0)p+=tlv('54',v.toFixed(2));p+=tlv('58','BR')+tlv('59',nome)+tlv('60',cid)+tlv('62',tlv('05','***'))+'6304';
    let c=0xFFFF;for(const ch of new TextEncoder().encode(p)){c^=ch<<8;for(let k=0;k<8;k++)c=(c&0x8000)?((c<<1)^0x1021)&0xFFFF:(c<<1)&0xFFFF}p+=c.toString(16).toUpperCase().padStart(4,'0');
    const e=encodeURIComponent;
-   return '\n\n💳 *Pix copia e cola* (toque e segure para copiar):\n'+p+'\n\n📲 QR Code para pagar: https://foxgestor.pages.dev/?pix='+v.toFixed(2)+'&c='+e(PIX.chave)+'&n='+e(PIX.nome||'RECEBEDOR')+'&l='+e(PIX.cidade||'BRASIL');
+   return '\n\n📲 Para pagar pelo QR Code (tem botão para copiar o Pix): https://foxgestor.pages.dev/?pix='+v.toFixed(2)+'&c='+e(PIX.chave)+'&n='+e(PIX.nome||'RECEBEDOR')+'&l='+e(PIX.cidade||'BRASIL')+'\n\n💳 *Pix copia e cola* (toque e segure para copiar):\n'+p;
   }
   function pixForm(){
    dlg.replaceChildren();dlg.append(el('h2',{textContent:'💳 Minha chave Pix'}),el('p',{textContent:'Esta chave vai no fim dos avisos automáticos de cobrança (revendedores e clientes), com o Pix copia e cola e o QR Code já com o valor.',style:'color:#bbb;font-size:15px;line-height:1.4'}));

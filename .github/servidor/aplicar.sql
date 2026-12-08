@@ -37,11 +37,12 @@ end $f$;
 create or replace function public.fox_pix_texto(p_user uuid, p_valor numeric)
 returns text language sql stable security definer set search_path = '' as $f$
 select coalesce((select
-  E'\n\n💳 *Pix copia e cola* (toque e segure para copiar):\n'||public.fox_pix_payload(p_valor,x.chave,x.nome,x.cidade)
-  ||E'\n\n📲 QR Code para pagar: https://foxgestor.pages.dev/?pix='||replace(to_char(round(coalesce(p_valor,0),2),'FM9999999990.00'),',','.')
+  E'\n\n📲 Para pagar pelo QR Code: https://foxgestor.pages.dev/?pix='||replace(to_char(round(coalesce(p_valor,0),2),'FM9999999990.00'),',','.')
   ||'&c='||replace(replace(replace(x.chave,'+','%2B'),' ','%20'),'&','%26')
   ||'&n='||replace(replace(coalesce(nullif(trim(x.nome),''),'RECEBEDOR'),' ','%20'),'&','%26')
   ||'&l='||replace(replace(coalesce(nullif(trim(x.cidade),''),'BRASIL'),' ','%20'),'&','%26')
+  ||E'\n\n💳 O *Pix copia e cola* vai na mensagem logo abaixo. É só tocar e segurar para copiar 👇'
+  ||'[[PIX]]'||public.fox_pix_payload(p_valor,x.chave,x.nome,x.cidade)
  from public.fox_pix x where x.user_id=p_user),'')
 $f$;
 
@@ -68,7 +69,7 @@ with rec as (
 )
 select
   'rev:'||(r->>'id')||':'||(x->>'id'), due, off, phone,
-  '🦊 Olá, *'||upper(left(split_part(coalesce(nullif(trim(r->>'nome'),''),'revendedor'),' ',1),60))||'*! '||
+  '🦊 Olá, *'||initcap(left(split_part(coalesce(nullif(trim(r->>'nome'),''),'revendedor'),' ',1),60))||E'*! Tudo bem? 😊\n'||
   case when x->>'tipo'='mensal'
     then 'Fechamento da mensalidade de *'||to_char(to_date((x->>'mes')||'-01','YYYY-MM-DD'),'MM/YYYY')||E'*:\n'||
       coalesce((select string_agg('• '||left(i->>'servidor',60)||': '||(i->>'ativos')||' ativos × R$ '||replace(to_char(round((i->>'valor')::numeric,2),'FM9999999990.00'),'.',',')||' = R$ '||replace(to_char(round(((i->>'ativos')::numeric*(i->>'valor')::numeric),2),'FM9999999990.00'),'.',','),E'\n')
@@ -84,7 +85,7 @@ select
     when 3 then '⏳ Vence em *3 dias* ('||to_char(due,'DD/MM')||E').'
     when 0 then '⏳ Vence *hoje* ('||to_char(due,'DD/MM')||E').'
     else '🔴 Venceu em *'||to_char(due,'DD/MM')||E'*.'
-  end||public.fox_pix_texto(p_user,rest)||E'\n\nFaça o pagamento e envie o comprovante aqui. Se já pagou, desconsidere este aviso. 💚'
+  end||E'\n\nRealize o pagamento e envie o comprovante aqui, por gentileza. Se já pagou, desconsidere este aviso. Agradecemos muito pela parceria! 😃'||public.fox_pix_texto(p_user,rest)
 from sel where off is not null;
 $f$;
 
@@ -127,11 +128,12 @@ with client_notices as (
  select
   c->>'id',due,delta,phone,
   '🦊 Olá, *'||
-  upper(left(split_part(coalesce(nullif(trim(c->>'nome'),''),'cliente'),' ',1),60))
-  ||'*! '||
+  initcap(left(split_part(coalesce(nullif(trim(c->>'nome'),''),'cliente'),' ',1),60))
+  ||E'*! Tudo bem? 😊\n'||
+  case delta when -2 then 'Estamos passando para avisar que ' else 'Estamos passando somente para informar que ' end||
   case when nullif(trim(regexp_replace(c->>'plano','\s*\(\s*R\$[^)]*\)\s*$','')),'') is not null
-   then 'Seu plano *'||left(trim(regexp_replace(c->>'plano','\s*\(\s*R\$[^)]*\)\s*$','')),60)||'* '
-   else 'Sua assinatura ' end
+   then 'o seu plano *'||left(trim(regexp_replace(c->>'plano','\s*\(\s*R\$[^)]*\)\s*$','')),60)||'* '
+   else 'a sua assinatura ' end
   ||case delta
    when 3 then 'vence em *3 dias* ('||to_char(due,'DD/MM')||').'
    when 0 then 'vence *hoje* ('||to_char(due,'DD/MM')||').'
@@ -141,12 +143,13 @@ with client_notices as (
    then E'\n💰 '||case when delta<0 then 'Valor para renovar' else 'Valor da renovação' end
     ||': *R$ '||replace(to_char(round((c->>'valor')::numeric,2),'FM9999999990.00'),'.',',')||'*'
    else '' end
-  ||E'\n'||
+  ||E'\n\n'||
   case delta
-   when 3 then 'Renove com antecedência e continue assistindo sem interrupção! 💚'
-   when 0 then 'Faça o pagamento e envie o comprovante aqui para continuar assistindo! 💚'
-   else 'Renove hoje para voltar a assistir! Qualquer dúvida, estamos à disposição. 💚'
+   when 3 then 'Se puder, já deixe a renovação em dia para continuar assistindo sem interrupção. Realize o pagamento e envie o comprovante aqui, por gentileza!'
+   when 0 then 'Realize o pagamento e envie o comprovante aqui, por gentileza!'
+   else 'Para voltar a assistir, é só realizar o pagamento e enviar o comprovante aqui, por gentileza. Qualquer dúvida, estamos à disposição!'
   end
+  ||E'\nSe já pagou, desconsidere este aviso. Agradecemos muito pela parceria! 😃'
   ||public.fox_pix_texto(p_user,case when (c->>'valor') ~ '^[0-9]+(\.[0-9]+)?$' then (c->>'valor')::numeric else 0 end)
  from eligible
 )
