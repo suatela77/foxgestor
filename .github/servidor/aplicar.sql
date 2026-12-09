@@ -128,7 +128,7 @@ with client_notices as (
  select
   c->>'id',due,delta,phone,
   '🦊 Olá, *'||
-  initcap(left(split_part(coalesce(nullif(trim(c->>'nome'),''),'cliente'),' ',1),60))
+  initcap(left(split_part(coalesce(nullif(trim(c->>'nome'),''),'cliente'),' ',1),60))||coalesce(' ('||initcap(nullif(trim(substring(c->>'nome' from '\(([^)]*)\)')),''))||')','')
   ||E'*! Tudo bem? 😊\n'||
   case delta when -2 then 'Estamos passando para avisar que ' else 'Estamos passando somente para informar que ' end||
   case when nullif(trim(regexp_replace(c->>'plano','\s*\(\s*R\$[^)]*\)\s*$','')),'') is not null

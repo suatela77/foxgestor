@@ -81,7 +81,7 @@ with client_notices as (
  select
   c->>'id',due,delta,phone,
   '🦊 Olá, *'||
-  upper(left(split_part(coalesce(nullif(trim(c->>'nome'),''),'cliente'),' ',1),60))
+  upper(left(split_part(coalesce(nullif(trim(c->>'nome'),''),'cliente'),' ',1),60))||coalesce(' ('||upper(nullif(trim(substring(c->>'nome' from '\(([^)]*)\)')),''))||')','')
   ||'*! '||
   case when nullif(trim(regexp_replace(c->>'plano','\s*\(\s*R\$[^)]*\)\s*$','')),'') is not null
    then 'Seu plano *'||left(trim(regexp_replace(c->>'plano','\s*\(\s*R\$[^)]*\)\s*$','')),60)||'* '

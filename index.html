@@ -1029,11 +1029,11 @@ Obs: cliente pagou via Pix`,className:"w-full min-h-[110px] bg-[#171717] border 
    let phone=String(o.zap||'').replace(/\D/g,'').replace(/^0+/,'');if(phone.length===10||phone.length===11)phone='55'+phone;
    if(!/^55\d{10,11}$/.test(phone)){alert('Confira o WhatsApp do cliente: informe DDD e número.');return}
    if(!PIX&&typeof client!=='undefined'){try{const r=await client.from('fox_pix').select('*');const x=r&&r.data&&r.data[0];if(x)PIX=x}catch{}}
-   const nome=String(o.nome||'cliente').trim().split(/\s+/)[0],val=Number(String(o.valor||'').toString().replace(',','.'))||0;
+   const nomeCompleto=String(o.nome||'cliente').trim(),parent=(nomeCompleto.match(/\(([^)]*)\)/)||[])[1],nome=nomeCompleto.split(/\s+/)[0]+(parent&&parent.trim()?' ('+parent.trim()+')':''),val=Number(String(o.valor||'').toString().replace(',','.'))||0;
    const d=o.fim?new Date(String(o.fim).slice(0,10)+'T12:00:00'):null,dt=d&&!isNaN(d)?d.toLocaleDateString('pt-BR'):'',hoje0=new Date();hoje0.setHours(12,0,0,0);
    const dias=d&&!isNaN(d)?Math.round((d-hoje0)/86400000):null;
    const plano=String(o.plano||'').replace(/\s*\(\s*R\$[^)]*\)\s*$/,'').trim();
-   const nm=nome.charAt(0).toUpperCase()+nome.slice(1).toLowerCase();
+   const nm=nome.toLowerCase().replace(/(^|[\s(])([^\s(])/g,(m0,x,y)=>x+y.toUpperCase());
    let m='🦊 Olá, *'+nm+'*! Tudo bem? 😊\n'+(dias!==null&&dias<0?'Estamos passando para avisar que ':'Estamos passando somente para informar que ')+(plano?'o seu plano *'+plano+'* ':'a sua assinatura ')+(dias===null?'está para vencer.':dias<0?'venceu em *'+dt+'*.':dias===0?'vence *hoje* ('+dt+').':'vence em *'+dias+(dias===1?' dia':' dias')+'* ('+dt+').');
    if(val>0)m+='\n💰 '+(dias!==null&&dias<0?'Valor para renovar':'Valor da renovação')+': *R$ '+val.toFixed(2).replace('.',',')+'*';
    m+='\n\n'+(dias!==null&&dias<0?'Para voltar a assistir, é só realizar o pagamento e enviar o comprovante aqui, por gentileza.':'Realize o pagamento e envie o comprovante aqui, por gentileza!')+'\nSe já pagou, desconsidere este aviso. Agradecemos muito pela parceria! 😃';
