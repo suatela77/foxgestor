@@ -76,7 +76,7 @@ select
         from jsonb_array_elements(case when jsonb_typeof(x->'itens')='array' then x->'itens' else '[]'::jsonb end) i
         where (i->>'ativos') ~ '^[0-9]+$' and (i->>'valor') ~ '^[0-9]+(\.[0-9]+)?$'),'')||E'\n'
     when x->>'tipo'='outro'
-    then 'Cobrança: *'||left(coalesce(nullif(x->>'descricao',''),nullif(x->>'servidor',''),'débito'),80)||E'*.\n'
+    then 'Lembrete: *'||left(coalesce(nullif(x->>'descricao',''),nullif(x->>'servidor',''),'débito'),80)||E'*.\n'
     else 'Recarga de *'||left(coalesce(x->>'servidor','servidor'),60)||'*'||
       case when (x->>'qtd') ~ '^[0-9]+$' then ' ('||(x->>'qtd')||case when (x->>'qtd')='1' then ' crédito)' else ' créditos)' end else '' end||E'.\n'
   end||
