@@ -136,8 +136,8 @@ with client_notices as (
   case when nullif(trim(regexp_replace(c->>'plano','\s*\(\s*R\$[^)]*\)\s*$','')),'') is not null
    then 'o seu plano *'||left(trim(regexp_replace(c->>'plano','\s*\(\s*R\$[^)]*\)\s*$','')),60)||'* '
    else 'a sua assinatura ' end
-  ||case when qtd>1 and nullif(trim(regexp_replace(regexp_replace(regexp_replace(trim(coalesce(c->>'nome','')),'^\S+\s*',''),'\s*\([^)]*\)','','g'),'^(.*\s)?[-–]\s+','')),'') is not null
-   then '(ponto: *'||left(trim(regexp_replace(regexp_replace(regexp_replace(trim(coalesce(c->>'nome','')),'^\S+\s*',''),'\s*\([^)]*\)','','g'),'^(.*\s)?[-–]\s+','')),40)||'*) ' else '' end
+  ||case when qtd>1 and nullif(trim(initcap(coalesce(substring(regexp_replace(regexp_replace(regexp_replace(trim(coalesce(c->>'nome','')),'^\S+\s*',''),'\s*\([^)]*\)','','g'),'^(.*\s)?[-–]\s+','') from '(?i)(ponto\s*\S*)'),regexp_replace(regexp_replace(regexp_replace(trim(coalesce(c->>'nome','')),'^\S+\s*',''),'\s*\([^)]*\)','','g'),'^(.*\s)?[-–]\s+','')))),'') is not null
+   then '(ponto: *'||left(trim(initcap(coalesce(substring(regexp_replace(regexp_replace(regexp_replace(trim(coalesce(c->>'nome','')),'^\S+\s*',''),'\s*\([^)]*\)','','g'),'^(.*\s)?[-–]\s+','') from '(?i)(ponto\s*\S*)'),regexp_replace(regexp_replace(regexp_replace(trim(coalesce(c->>'nome','')),'^\S+\s*',''),'\s*\([^)]*\)','','g'),'^(.*\s)?[-–]\s+','')))),40)||'*) ' else '' end
   ||case delta
    when 3 then 'vence em *3 dias* ('||to_char(due,'DD/MM')||').'
    when 0 then 'vence *hoje* ('||to_char(due,'DD/MM')||').'
