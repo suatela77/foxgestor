@@ -100,7 +100,9 @@ with client_notices as (
  with customers as (
   select
    c,public.fox_reminder_date(c->>'fim') as due,
-   public.fox_reminder_number(c->>'zap') as phone
+   public.fox_reminder_number(c->>'zap') as phone,
+   count(*) filter (where coalesce(c->>'status','ativo') in ('ativo','vencido'))
+    over (partition by public.fox_reminder_number(c->>'zap')) as qtd
   from public.fox_state s
   cross join lateral jsonb_array_elements(
    case when jsonb_typeof(s.payload->'clientes')='array'
@@ -110,7 +112,7 @@ with client_notices as (
   and public.fox_network_allowed(p_user)
  ), eligible as (
   select distinct on (c->>'id')
-   c,due,phone,due-p_day as delta
+   c,due,phone,due-p_day as delta,qtd
   from customers
   where nullif(c->>'id','') is not null
   and phone is not null
@@ -134,6 +136,8 @@ with client_notices as (
   case when nullif(trim(regexp_replace(c->>'plano','\s*\(\s*R\$[^)]*\)\s*$','')),'') is not null
    then 'o seu plano *'||left(trim(regexp_replace(c->>'plano','\s*\(\s*R\$[^)]*\)\s*$','')),60)||'* '
    else 'a sua assinatura ' end
+  ||case when qtd>1 and nullif(trim(regexp_replace(regexp_replace(regexp_replace(trim(coalesce(c->>'nome','')),'^\S+\s*',''),'\s*\([^)]*\)','','g'),'^(.*\s)?[-–]\s+','')),'') is not null
+   then '(ponto: *'||left(trim(regexp_replace(regexp_replace(regexp_replace(trim(coalesce(c->>'nome','')),'^\S+\s*',''),'\s*\([^)]*\)','','g'),'^(.*\s)?[-–]\s+','')),40)||'*) ' else '' end
   ||case delta
    when 3 then 'vence em *3 dias* ('||to_char(due,'DD/MM')||').'
    when 0 then 'vence *hoje* ('||to_char(due,'DD/MM')||').'
