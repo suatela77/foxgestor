@@ -1126,6 +1126,14 @@ Obs: cliente pagou via Pix`,className:"w-full min-h-[110px] bg-[#171717] border 
        ln.append(el('span',{style:'min-width:0'},el('div',{textContent:tituloRec(x),style:'font-weight:700'}),el('div',{textContent:(parcs(x)>0?'total '+brl(x.valor)+' · pago '+brl(parcs(x))+' · ':'')+(x.vence?'vence '+fmt(x.vence)+(late?' · atrasado':''):'sem data de vencimento'),style:'font-size:13px;color:'+(late?'#ff8a8a':'#bbb')})),el('span',{style:'text-align:right;white-space:nowrap'},el('b',{textContent:brl(resta(x)),style:'display:block;color:'+(late?'#ff8a8a':'#ffd36b')}),el('span',{textContent:'💵 quitar ▸',style:'font-size:12px;color:#7CFFB2;font-weight:800'})));deb.append(ln)}
      }
      c.append(deb);
+     {const pgs=[];for(const x of recs(r))for(const p of (x.parc||[]))pgs.push({d:p.data||'',v:Number(p.valor)||0,t:tituloRec(x)});
+      pgs.sort((a,b)=>String(b.d).localeCompare(String(a.d)));
+      const px=el('div',{style:'border:2px solid #7CFFB2;border-radius:12px;padding:10px 12px;background:#0003;margin-top:10px'});
+      px.append(el('div',{textContent:'🧾 PAGAMENTOS RECEBIDOS',style:'font-size:12px;font-weight:800;letter-spacing:.06em;color:#7CFFB2'}));
+      if(!pgs.length)px.append(el('div',{textContent:'Nenhum pagamento lançado ainda.',style:'font-size:15px;color:#bbb;margin-top:6px'}));
+      else{px.append(el('div',{textContent:'Total recebido: '+brl(pgs.reduce((q,y)=>q+y.v,0)),style:'font-size:20px;font-weight:900;color:#7CFFB2;margin:4px 0 6px'}));
+       for(const y of pgs)px.append(el('div',{style:'display:flex;justify-content:space-between;gap:8px;border-top:1px solid #fff2;padding:8px 0;font-size:16px'},el('span',{style:'min-width:0'},el('div',{textContent:'💵 '+(y.d?fmt(y.d):'sem data'),style:'font-weight:700'}),el('div',{textContent:y.t,style:'font-size:13px;color:#bbb'})),el('b',{textContent:brl(y.v),style:'color:#7CFFB2;white-space:nowrap'})))}
+      c.append(px)}
      {const lu=lucroDe(r),m0=hoje().slice(0,7),lm=lucroDe(r,m0);const lb=el('div',{style:'border:2px solid #7CFFB2;border-radius:12px;padding:10px 12px;background:#0003;margin-top:10px'});
       lb.append(el('div',{textContent:'📈 MEU LUCRO COM ELE',style:'font-size:12px;font-weight:800;letter-spacing:.06em;color:#7CFFB2'}),el('div',{textContent:(lu.tot||lu.rec)?brl(lu.tot):'Sem dados de custo',style:'font-size:24px;font-weight:900;color:#7CFFB2'}));
       if(lu.tot||lu.rec)lb.append(el('div',{textContent:'Já recebido: '+brl(lu.rec)+' · Neste mês: '+brl(lm.tot),style:'font-size:14px;font-weight:700;color:#cfe'}));
