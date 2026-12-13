@@ -66,3 +66,45 @@ end $f$;
 drop trigger if exists fox_queue_reseller_thanks on public.fox_state;
 create trigger fox_queue_reseller_thanks after update of payload on public.fox_state
   for each row execute function public.fox_queue_reseller_thanks();
+
+-- Os agradecimentos de revendedor (client_id 'rev:...') eram cancelados pela fila porque ela só conhece clientes finais.
+create or replace function public.fox_claim_renewal(p_user uuid) returns jsonb
+language plpgsql security definer set search_path to '' as $function$
+declare s public.fox_reminder_settings; j public.fox_renewal_jobs; c jsonb; instance text; token uuid;
+begin
+  select * into s from public.fox_reminder_settings where user_id=p_user for update;
+  if not found or s.next_send_at>now() then return null; end if;
+  if not public.fox_automation_allowed(p_user) then return null; end if;
+  select instance_name into instance from public.fox_whatsapp_accounts where user_id=p_user;
+  if instance is null then return null; end if;
+  update public.fox_renewal_jobs set state='unknown',finished_at=now() where user_id=p_user and state='sending' and attempted_at<now()-interval '5 minutes';
+  for j in select * from public.fox_renewal_jobs where user_id=p_user and state='queued' order by created_at,id for update skip locked limit 100 loop
+    if j.client_id like 'rev:%' then
+      if j.created_at<now()-interval '24 hours' or not exists(
+        select 1 from public.fox_state st
+        cross join lateral jsonb_array_elements(case when jsonb_typeof(st.payload->'revendedores')='array' then st.payload->'revendedores' else '[]'::jsonb end) r
+        where st.user_id=p_user and 'rev:'||(r->>'id')=j.client_id and coalesce(r->>'avisoAuto','true')<>'false'
+      ) then
+        update public.fox_renewal_jobs set state='cancelled',finished_at=now() where id=j.id; continue;
+      end if;
+    else
+      select x into c from public.fox_state st cross join lateral jsonb_array_elements(st.payload->'clientes') x where st.user_id=p_user and x->>'id'=j.client_id limit 1;
+      if c is null or coalesce(c->>'notificarRenovacao','true')='false' or c->>'status' is distinct from 'ativo'
+         or public.fox_reminder_date(c->>'fim') is distinct from j.due_date
+         or public.fox_reminder_number(c->>'zap') is distinct from j.number
+         or j.created_at<now()-interval '24 hours' then
+        update public.fox_renewal_jobs set state='cancelled',finished_at=now() where id=j.id; continue;
+      end if;
+    end if;
+    token:=gen_random_uuid();
+    update public.fox_renewal_jobs set state='sending',claim_token=token,attempted_at=now() where id=j.id;
+    update public.fox_reminder_settings set next_send_at=now()+interval '5 seconds' where user_id=p_user;
+    return jsonb_build_object('id',j.id,'token',token,'number',j.number,'message',j.message,'instance',instance);
+  end loop;
+  return null;
+end $function$;
+
+-- Reenfileira o agradecimento do teste (o mais recente cancelado) e dispara o envio.
+update public.fox_renewal_jobs set state='queued', finished_at=null
+ where id=(select id from public.fox_renewal_jobs where client_id like 'rev:%' and state='cancelled' and created_at>now()-interval '2 hours' order by created_at desc limit 1);
+do $$ begin perform public.fox_invoke_renewals(); exception when others then null; end $$;
