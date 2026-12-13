@@ -24,7 +24,8 @@ with nw as (
     coalesce((select sum((p->>'valor')::numeric) from jsonb_array_elements(od.parc) p where (p->>'valor') ~ '^[0-9]+(\.[0-9]+)?$'),0) as soma_antiga,
     jsonb_array_length(nw.parc) as np, jsonb_array_length(od.parc) as nop, od.pg as pg_antes
   from nw join od on od.rid=nw.rid and od.xid=nw.xid
-  where jsonb_array_length(nw.parc)>jsonb_array_length(od.parc) or (nw.pg and not od.pg)
+  where jsonb_array_length(nw.parc)>jsonb_array_length(od.parc)
+    and coalesce(nw.parc->(jsonb_array_length(nw.parc)-1)->>'agradecer','')='true'
 ), calc as (
   select *, case when (x->>'valor') ~ '^[0-9]+(\.[0-9]+)?$' then (x->>'valor')::numeric end as total,
     case when r->>'whatsapp' ~ '^\s*\+(?!55)\d' and length(regexp_replace(r->>'whatsapp','\D','','g')) between 10 and 15
@@ -108,3 +109,11 @@ end $function$;
 update public.fox_renewal_jobs set state='queued', finished_at=null
  where id=(select id from public.fox_renewal_jobs where client_id like 'rev:%' and state='cancelled' and created_at>now()-interval '2 hours' order by created_at desc limit 1);
 do $$ begin perform public.fox_invoke_renewals(); exception when others then null; end $$;
+
+do $$ declare o jsonb; n jsonb; n2 jsonb; out text; begin
+ o:='{"revendedores":[{"id":"r1","nome":"MARCO ANTONIO","whatsapp":"22981101833","recargas":[{"id":"x1","tipo":"recarga","servidor":"LISTA UNITV","valor":100,"parc":[],"pago":false,"vence":"2026-12-06"}]}]}';
+ n:='{"revendedores":[{"id":"r1","nome":"MARCO ANTONIO","whatsapp":"22981101833","recargas":[{"id":"x1","tipo":"recarga","servidor":"LISTA UNITV","valor":100,"parc":[{"data":"2026-12-13","valor":100,"agradecer":true}],"pago":true,"pagoEm":"2026-12-13","vence":""}]}]}';
+ n2:='{"revendedores":[{"id":"r1","nome":"MARCO ANTONIO","whatsapp":"22981101833","recargas":[{"id":"x1","tipo":"recarga","servidor":"LISTA UNITV","valor":100,"parc":[{"data":"2026-12-13","valor":40}],"pago":false,"vence":"2026-12-06"}]}]}';
+ select string_agg(receipt_id||' | '||phone||' | '||message, E'\n=====\n') into out from (select * from public.fox_reseller_thanks(o,n) union all select * from public.fox_reseller_thanks(o,n2) union all select * from public.fox_reseller_thanks(n,n)) q;
+ raise exception 'TESTE: %', coalesce(out,'(nenhuma mensagem)');
+end $$;
