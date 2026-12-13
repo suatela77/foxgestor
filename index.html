@@ -1292,7 +1292,14 @@ Obs: cliente pagou via Pix`,className:"w-full min-h-[110px] bg-[#171717] border 
     const v=num(val.value);if(!Number.isFinite(v)||v<=0){err.textContent='Informe o valor recebido.';return}
     if(v>rs+0.004){err.textContent='O valor é maior do que falta ('+brl(rs)+').';return}
     if(!dt.value){err.textContent='Informe a data.';return}
-    upd(r.id,y=>{y.recargas=recs(y).map(z=>{if(z.id!==x.id)return z;const n={...z,parc:[...(z.parc||[]),{data:dt.value,valor:Math.round(v*100)/100}]};if(parcs(n)>=(Number(n.valor)||0)-0.004){n.pago=true;n.pagoEm=dt.value;n.vence=''}return n});return y});FT.salvar();back()}}),el('button',{className:'b2',textContent:'Cancelar',onclick:()=>{FT.cancelar();back()}}));
+    const salvar=ag=>{upd(r.id,y=>{y.recargas=recs(y).map(z=>{if(z.id!==x.id)return z;const pr={data:dt.value,valor:Math.round(v*100)/100};if(ag)pr.agradecer=true;const n={...z,parc:[...(z.parc||[]),pr]};if(parcs(n)>=(Number(n.valor)||0)-0.004){n.pago=true;n.pagoEm=dt.value;n.vence=''}return n});return y});FT.salvar();back()};
+    const fone=String(r.whatsapp||'').replace(/\D/g,'');
+    if(r.avisoAuto===false||fone.length<10){salvar(false);return}
+    const quita=v>=rs-0.004;
+    dlg.replaceChildren(el('h2',{textContent:'💬 Enviar agradecimento?'}),
+     el('p',{textContent:'Pagamento de '+brl(v)+' de '+r.nome+(quita?' — quita tudo.':' — ainda falta '+brl(rs-v)+'.'),style:'font-size:18px;font-weight:800;color:#ffd36b;margin:0 0 10px'}),
+     el('p',{textContent:'Quer mandar agora uma mensagem de agradecimento pelo WhatsApp para '+r.nome+'?',style:'font-size:17px;margin:0 0 16px'}),
+     el('div',{className:'fox-rev-row'},el('button',{className:'b1',textContent:'✅ Sim, enviar',style:'flex:1;height:54px;font-size:18px',onclick:()=>salvar(true)}),el('button',{className:'b2',textContent:'Não enviar',style:'flex:1;height:54px;font-size:18px',onclick:()=>salvar(false)})));}}),el('button',{className:'b2',textContent:'Cancelar',onclick:()=>{FT.cancelar();back()}}));
    dlg.append(bar);
   }
   function extrato(id,filtro){

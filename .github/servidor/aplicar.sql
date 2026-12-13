@@ -24,7 +24,8 @@ with nw as (
     coalesce((select sum((p->>'valor')::numeric) from jsonb_array_elements(od.parc) p where (p->>'valor') ~ '^[0-9]+(\.[0-9]+)?$'),0) as soma_antiga,
     jsonb_array_length(nw.parc) as np, jsonb_array_length(od.parc) as nop, od.pg as pg_antes
   from nw join od on od.rid=nw.rid and od.xid=nw.xid
-  where jsonb_array_length(nw.parc)>jsonb_array_length(od.parc) or (nw.pg and not od.pg)
+  where jsonb_array_length(nw.parc)>jsonb_array_length(od.parc)
+    and coalesce(nw.parc->(jsonb_array_length(nw.parc)-1)->>'agradecer','')='true'
 ), calc as (
   select *, case when (x->>'valor') ~ '^[0-9]+(\.[0-9]+)?$' then (x->>'valor')::numeric end as total,
     case when r->>'whatsapp' ~ '^\s*\+(?!55)\d' and length(regexp_replace(r->>'whatsapp','\D','','g')) between 10 and 15
@@ -103,8 +104,3 @@ begin
   end loop;
   return null;
 end $function$;
-
--- Reenfileira o agradecimento do teste (o mais recente cancelado) e dispara o envio.
-update public.fox_renewal_jobs set state='queued', finished_at=null
- where id=(select id from public.fox_renewal_jobs where client_id like 'rev:%' and state='cancelled' and created_at>now()-interval '2 hours' order by created_at desc limit 1);
-do $$ begin perform public.fox_invoke_renewals(); exception when others then null; end $$;
