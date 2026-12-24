@@ -1313,15 +1313,15 @@ Obs: cliente pagou via Pix`,className:"w-full min-h-[110px] bg-[#171717] border 
    const fb=el('div',{className:'fox-rev-row',style:'margin-bottom:6px'});for(const [k,t] of [['todos','Todas'],['fiado','Fiado'],['pago','Pagas']])fb.append(el('button',{className:filtro===k?'b1':'b2',textContent:t,style:'flex:1;height:38px',onclick:()=>extrato(id,k)}));dlg.append(fb);
    const lst=all.filter(x=>filtro==='todos'||(filtro==='pago'?x.pago:!x.pago));
    if(!lst.length)dlg.append(el('p',{textContent:'Nenhuma recarga aqui.',style:'color:#bbb'}));
-   const tb=el('div',{className:'fox-t'});const G='grid-template-columns:56px minmax(0,1fr) 82px';
-   if(lst.length)tb.append(el('div',{className:'fox-th',style:G},el('span',{textContent:'Data'}),el('span',{textContent:'Lançamento'}),el('span',{textContent:'Valor',style:'text-align:right'})));
+   const tb=el('div',{className:'fox-t'});const G='grid-template-columns:56px minmax(0,1fr) 82px 46px';
+   if(lst.length)tb.append(el('div',{className:'fox-th',style:G},el('span',{textContent:'Data'}),el('span',{textContent:'Lançamento'}),el('span',{textContent:'Valor',style:'text-align:right'}),el('span',{textContent:'Editar',style:'font-size:11px;text-align:center'})));
    for(const x of lst){
     const aberto=exId===x.id,cor=x.pago?'#7CFFB2':(atrasado(x)?'#ff8a8a':'#ffd36b');
     const dtc=x.tipo==='mensal'?mesFmt(x.mes):fmt(x.data).slice(0,5);
     tb.append(el('div',{className:'fox-tr',style:G+';border-left:4px solid '+cor,onclick:()=>{exId=aberto?null:x.id;extrato(id,filtro)}},
      el('span',{textContent:dtc,style:'font-size:14px'}),
      el('span',{style:'font-size:15px'},el('span',{textContent:(x.tipo==='mensal'?'Mensalidade':x.tipo==='outro'?'📝 '+(x.descricao||x.servidor):x.servidor),style:'display:block'}),el('span',{textContent:(x.tipo==='mensal'||x.tipo==='outro'?'':x.qtd+' créd. · ')+(x.pago?'✅ Pago':(parcs(x)>0?'💵 Pago '+brl(parcs(x))+' · ':'')+(atrasado(x)?'🔴 Venceu ':'⏳ Até ')+fmt(x.vence).slice(0,5)),style:'display:block;font-size:13px;color:'+cor})),
-     el('span',{textContent:brl(x.pago?x.valor:resta(x)),style:'text-align:right;color:'+cor})));
+     el('span',{textContent:brl(x.pago?x.valor:resta(x)),style:'text-align:right;color:'+cor}),el('button',{textContent:'✏️',title:'Editar',style:'height:36px;width:40px;padding:0;font-size:18px;background:#2b2b2b;border:1px solid #666;border-radius:10px',onclick:ev=>{ev.stopPropagation();x.tipo==='mensal'?mesForm(r,x):x.tipo==='outro'?outroForm(r,x):recForm(r,x)}})));
     if(aberto){
      const c=el('div',{className:'fox-td'});
      if(x.tipo==='mensal'){for(const it of x.itens||[])c.append(el('div',{textContent:it.servidor+': '+it.ativos+' ativos × '+brl(it.valor)+' = '+brl(it.ativos*it.valor),style:'font-size:14px;color:#ddd'}))}
