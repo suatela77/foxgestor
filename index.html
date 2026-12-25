@@ -1997,6 +1997,42 @@ body:has(dialog[open]) #fox-back-top,body:has(#root .fixed.inset-0) #fox-back-to
 #fox-new-client-form input,#fox-new-client-form select{font-size:16px!important}
 </style>
 
+<style id="fox-mais-style">
+#fox-mais{margin:10px 12px;background:#171717;border:1px solid #333;border-radius:14px;padding:6px 12px}
+#fox-mais>summary{font:800 17px system-ui;min-height:48px;display:flex;align-items:center;cursor:pointer;color:#fff}
+#fox-mais .fox-mais-lista{display:flex;flex-direction:column;gap:8px;padding:6px 0 10px}
+#fox-mais .fox-mais-lista>button{display:block!important;width:100%!important;margin:0!important;min-height:52px}
+</style>
+<script id="fox-mais-menu">
+(()=>{
+ const LISTA=['WhatsApp','Ajuda e instalação','🤝 Revendedor servidor','🛒 Compras de clientes','🏆 Ranking e histórico','Créditos e minha rede','🦊 Revendedor Gestor Fox'];
+ function caixa(){let d=document.getElementById('fox-mais');if(d)return d.querySelector('.fox-mais-lista');const root=document.getElementById('root');if(!root)return null;d=document.createElement('details');d.id='fox-mais';const sm=document.createElement('summary');sm.textContent='☰ Mais (atalhos)';const l=document.createElement('div');l.className='fox-mais-lista';d.append(sm,l);document.body.insertBefore(d,root);return l}
+ function mover(){try{
+  const root=document.getElementById('root');if(!root)return;
+  const achados=[...document.body.children].filter(e=>e.tagName==='BUTTON'&&LISTA.includes(e.textContent.trim()));
+  if(achados.length){const l=caixa();if(l)achados.forEach(b=>l.appendChild(b))}
+  const nav=[...root.querySelectorAll('button')].find(b=>b.textContent.trim()==='Serviços'&&b.parentElement&&b.parentElement.textContent.includes('Dashboard'));
+  if(nav&&!nav.dataset.foxMais){nav.dataset.foxMais='1';nav.style.display='none';const l=caixa();if(l){const b=document.createElement('button');b.type='button';b.textContent='🛠️ Serviços';b.style.cssText='padding:12px 20px;background:#2a2a2a;color:#fff;border:1px solid #555;border-radius:12px;font:700 16px system-ui';b.onclick=()=>{nav.click();window.scrollTo({top:0,behavior:'smooth'})};l.prepend(b)}}
+ }catch(e){}}
+ setInterval(mover,800);mover();
+})();
+(()=>{
+ const FORM='fox-new-client-form';let st=null;
+ const modalEdit=()=>[...document.querySelectorAll('.fixed.inset-0')].find(e=>{const h=e.querySelector('h3');return h&&h.textContent.trim()==='Editar Cliente'});
+ const snap=el=>[...el.querySelectorAll('input,select,textarea')].map(x=>x.type==='checkbox'?x.checked:x.value).join('\u0001');
+ const current=()=>{const f=document.getElementById(FORM);if(f)return{el:f};const m=modalEdit();return m?{el:m}:null};
+ const closeBtn=c=>[...c.el.querySelectorAll('button')].find(b=>/^✕/.test(b.textContent.trim()));
+ function tick(){try{const c=current();
+  if(c&&(!st||st.el!==c.el)){const el=c.el;st={el,snap:snap(el)};try{history.pushState({foxModal:1},'')}catch{}setTimeout(()=>{if(st&&st.el===el)st.snap=snap(el)},300)}
+  else if(!c&&st){st=null;if(history.state&&history.state.foxModal){try{history.back()}catch{}}}
+ }catch(e){}}
+ let t=0;new MutationObserver(()=>{clearTimeout(t);t=setTimeout(tick,120)}).observe(document.body,{childList:true,subtree:true});setInterval(tick,1000);
+ window.addEventListener('popstate',()=>{try{const c=current();if(!c||!st)return;
+  if(snap(c.el)!==st.snap&&!confirm('Sair sem salvar? As alterações feitas serão perdidas.')){history.pushState({foxModal:1},'');return}
+  const b=closeBtn(c);if(b)b.click();
+ }catch(e){}});
+})();
+</script>
 <script id="fox-back-top-script">
 (()=>{
  const button=document.createElement('button');button.id='fox-back-top';button.type='button';button.textContent='↑';button.title='Voltar ao início da lista de clientes';button.setAttribute('aria-label',button.title);button.hidden=true;
