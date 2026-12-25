@@ -34,10 +34,12 @@ keys = [k['api_key'] for k in json.loads(t) if k.get('api_key')]
 for k in keys: print('::add-mask::' + k)
 URL = f'https://{REF}.supabase.co/functions/v1/fox-natal'
 KEY = None
+DIAG = []
 for k in keys:
     c, r = http(URL, {'acao': 'contagem', 'instance': inst}, {'Authorization': 'Bearer ' + k})
+    DIAG.append(str(c) + ' ' + r[:120])
     if 'conectado' in r: KEY = k; conectado = '"conectado":true' in r.replace(' ', ''); break
-if not KEY: salvar({'erro': 'sem_chave'}); raise SystemExit('sem chave')
+if not KEY: salvar({'erro': 'sem_chave', 'respostas': DIAG, 'instancia_ok': bool(inst)}); raise SystemExit('sem chave')
 if not conectado: salvar({'erro': 'whatsapp_desconectado'}); raise SystemExit('desconectado')
 
 def norm(z):
