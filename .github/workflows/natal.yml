@@ -34,7 +34,7 @@ jobs:
         run: |
           set -e
           MODO=$(head -n1 .github/natal/pedido.txt | tr -d '[:space:]')
-          KEY=$(curl -sf -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$REF/api-keys?reveal=true" | jq -r '[.[]|select(.name=="service_role" or .type=="secret")][0].api_key')
+          KEY=$(curl -sf -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$REF/api-keys?reveal=true" | jq -r '[.[]|select(.type=="secret" or .name=="service_role")]|sort_by(.type!="secret")|.[0].api_key')
           echo "::add-mask::$KEY"
           [ -n "$KEY" ] && [ "$KEY" != "null" ]
           URL="https://$REF.supabase.co/functions/v1/fox-natal"

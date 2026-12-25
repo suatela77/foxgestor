@@ -29,7 +29,8 @@ Deno.serve(async (req) => {
   const auth = (req.headers.get('authorization') || '').replace(/^Bearer /, '');
   let key;
   try { key = serviceKey(); } catch { return reply(500, { error: 'configuration' }); }
-  if (!auth || !same(auth, key)) return reply(401, { error: 'unauthorized' });
+  const todas = [key, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '', ...Object.values(JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') || '{}')).map(String)].filter((k) => k);
+  if (!auth || !todas.some((k) => same(auth, k))) return reply(401, { error: 'unauthorized' });
   let stage = 'start';
   try {
     const body = await req.json().catch(() => ({}));
