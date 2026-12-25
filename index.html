@@ -2013,8 +2013,6 @@ body:has(dialog[open]) #fox-back-top,body:has(#root .fixed.inset-0) #fox-back-to
   const root=document.getElementById('root');if(!root)return;
   const achados=[...document.body.children].filter(e=>e.tagName==='BUTTON'&&LISTA.includes(e.textContent.trim()));
   if(achados.length){const l=caixa();if(l)achados.forEach(b=>l.appendChild(b))}
-  const nav=[...root.querySelectorAll('button')].find(b=>b.textContent.trim()==='Serviços'&&b.parentElement&&b.parentElement.textContent.includes('Dashboard'));
-  if(nav&&!nav.dataset.foxMais){nav.dataset.foxMais='1';nav.style.display='none';const l=caixa();if(l){const b=document.createElement('button');b.type='button';b.textContent='🛠️ Serviços';b.style.cssText='padding:12px 20px;background:#2a2a2a;color:#fff;border:1px solid #555;border-radius:12px;font:700 16px system-ui';b.onclick=()=>{nav.click();window.scrollTo({top:0,behavior:'smooth'})};l.prepend(b)}}
  }catch(e){}}
  setInterval(mover,800);mover();
 })();
