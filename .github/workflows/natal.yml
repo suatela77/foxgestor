@@ -1,0 +1,59 @@
+name: Campanha de Natal
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/natal/pedido.txt']
+permissions:
+  contents: write
+concurrency:
+  group: natal
+  cancel-in-progress: false
+jobs:
+  natal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      REF: frwzzselizszeuvqldrs
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.54.11
+      - name: Preparar função e tabela
+        run: |
+          set -e
+          mkdir -p supabase/functions
+          rm -rf supabase/functions/fox-natal; cp -r .github/natal/fox-natal supabase/functions/fox-natal
+          supabase functions deploy fox-natal --project-ref "$REF" --use-api --no-verify-jwt
+          jq -n --rawfile q .github/natal/tabela.sql '{query:$q}' > /tmp/q.json
+          code=$(curl -s -o /tmp/r.json -w '%{http_code}' -X POST -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" "https://api.supabase.com/v1/projects/$REF/database/query" -d @/tmp/q.json)
+          echo "tabela http $code"; [ "$code" -lt 300 ]
+      - name: Executar (teste, contagem ou envio)
+        run: |
+          set -e
+          MODO=$(head -n1 .github/natal/pedido.txt | tr -d '[:space:]')
+          KEY=$(curl -sf -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$REF/api-keys?reveal=true" | jq -r '[.[]|select(.name=="service_role" or .type=="secret")][0].api_key')
+          echo "::add-mask::$KEY"
+          [ -n "$KEY" ] && [ "$KEY" != "null" ]
+          URL="https://$REF.supabase.co/functions/v1/fox-natal"
+          call() { curl -s -X POST -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" "$URL" -d "{\"acao\":\"$1\"}"; }
+          mkdir -p /tmp/o
+          salvar() { echo "$1" > /tmp/o/progresso.json; (cd /tmp/o && rm -rf .git && git init -q -b resultado && git config user.email a@b.c && git config user.name robo && git add . && git commit -qm p && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" resultado); }
+          case "$MODO" in
+            contagem) R=$(call contagem); echo "$R"; salvar "$R" ;;
+            teste) R=$(call teste); echo "$R"; salvar "$R" ;;
+            enviar)
+              n=0; ok=0; falhou=0
+              while [ $n -lt 400 ]; do
+                R=$(call proximo); n=$((n+1))
+                if echo "$R" | jq -e '.fim==true' >/dev/null 2>&1; then echo "fim: $R"; break; fi
+                if echo "$R" | jq -e '.http>=200 and .http<300' >/dev/null 2>&1; then ok=$((ok+1)); else if echo "$R" | jq -e '.pulado' >/dev/null 2>&1; then :; else falhou=$((falhou+1)); fi; fi
+                if [ $falhou -ge 5 ]; then echo "muitas falhas, parando"; break; fi
+                if [ $((n % 5)) -eq 0 ]; then salvar "{\"enviados\":$ok,\"falhas\":$falhou,\"ultimo\":$R}"; fi
+                sleep $((30 + RANDOM % 31))
+              done
+              salvar "{\"final\":true,\"enviados\":$ok,\"falhas\":$falhou}" ;;
+            *) echo "modo desconhecido"; exit 1 ;;
+          esac
