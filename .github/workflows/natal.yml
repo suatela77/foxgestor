@@ -34,10 +34,16 @@ jobs:
         run: |
           set -e
           MODO=$(head -n1 .github/natal/pedido.txt | tr -d '[:space:]')
-          KEY=$(curl -sf -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$REF/api-keys?reveal=true" | jq -r '[.[]|select(.type=="secret" or .name=="service_role")]|sort_by(.type!="secret")|.[0].api_key')
-          echo "::add-mask::$KEY"
-          [ -n "$KEY" ] && [ "$KEY" != "null" ]
+          curl -s -o /tmp/k.json -w 'api-keys http %{http_code}\n' -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$REF/api-keys?reveal=true"
+          jq -r '.[]|"chave: \(.name) \(.type)"' /tmp/k.json || true
+          for k in $(jq -r '.[].api_key // empty' /tmp/k.json); do echo "::add-mask::$k"; done
           URL="https://$REF.supabase.co/functions/v1/fox-natal"
+          KEY=""
+          for k in $(jq -r '.[].api_key // empty' /tmp/k.json); do
+            r=$(curl -s -X POST -H "Authorization: Bearer $k" -H "Content-Type: application/json" "$URL" -d '{"acao":"contagem"}')
+            if ! echo "$r" | grep -q unauthorized; then KEY="$k"; break; fi
+          done
+          if [ -z "$KEY" ]; then echo "nenhuma chave aceita"; mkdir -p /tmp/o; echo '{"erro":"sem_chave"}' > /tmp/o/progresso.json; (cd /tmp/o && git init -q -b resultado && git config user.email a@b.c && git config user.name robo && git add . && git commit -qm p && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" resultado); exit 1; fi
           call() { curl -s -X POST -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" "$URL" -d "{\"acao\":\"$1\"}"; }
           mkdir -p /tmp/o
           salvar() { echo "$1" > /tmp/o/progresso.json; (cd /tmp/o && rm -rf .git && git init -q -b resultado && git config user.email a@b.c && git config user.name robo && git add . && git commit -qm p && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" resultado); }
