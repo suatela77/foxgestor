@@ -32,9 +32,11 @@ jobs:
           echo "tabela http $code"; [ "$code" -lt 300 ]
       - name: Executar (teste, contagem ou envio)
         run: |
-          set -e
           MODO=$(head -n1 .github/natal/pedido.txt | tr -d '[:space:]')
-          curl -s -o /tmp/k.json -w 'api-keys http %{http_code}\n' -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$REF/api-keys?reveal=true"
+          mkdir -p /tmp/o
+          H=$(curl -s -o /tmp/k.json -w '%{http_code}' -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$REF/api-keys?reveal=true")
+          echo "api-keys http $H"; jq -c 'if type=="array" then [.[]|{n:.name,t:.type,tem:(.api_key!=null)}] else {tipo:type} end' /tmp/k.json > /tmp/o/diag.json 2>&1 || head -c 200 /tmp/k.json > /tmp/o/diag.json
+          (cd /tmp/o && git init -q -b resultado && git config user.email a@b.c && git config user.name robo && git add . && git commit -qm d && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" resultado)
           jq -r '.[]|"chave: \(.name) \(.type)"' /tmp/k.json || true
           for k in $(jq -r '.[].api_key // empty' /tmp/k.json); do echo "::add-mask::$k"; done
           URL="https://$REF.supabase.co/functions/v1/fox-natal"
