@@ -32,7 +32,7 @@ jobs:
           echo "tabela http $code"; [ "$code" -lt 300 ]
       - name: Executar (teste, contagem ou envio)
         run: |
-          MODO=$(head -n1 .github/natal/pedido.txt | tr -d '[:space:]')
+          MODO=$(head -n1 .github/natal/pedido.txt | awk '{print $1}')
           mkdir -p /tmp/o
           H=$(curl -s -o /tmp/k.json -w '%{http_code}' -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$REF/api-keys?reveal=true")
           echo "api-keys http $H"; jq -c 'if type=="array" then [.[]|{n:.name,t:.type,tem:(.api_key!=null)}] else {tipo:type} end' /tmp/k.json > /tmp/o/diag.json 2>&1 || head -c 200 /tmp/k.json > /tmp/o/diag.json
